@@ -1,0 +1,30 @@
+plugins {
+    id 'laidtorest-shared-source'
+    id 'laidtorest-mod'
+    id 'net.neoforged.moddev'
+}
+
+neoForge {
+    neoFormVersion = neo_form_version
+}
+
+repositories {
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Fabric'
+                url = uri('https://maven.fabricmc.net')
+            }
+        }
+        filter {
+            includeGroup('net.fabricmc')
+        }
+    }
+}
+
+dependencies {
+    compileOnly "net.fabricmc:sponge-mixin:${sponge_mixin_version}"
+    compileOnly "io.github.llamalad7:mixinextras-common:${mixinextras_version}"
+}
+
+laidtorestLoader.tag('common', [])

@@ -1,0 +1,29 @@
+plugins {
+    id 'laidtorest-loader'
+    id 'net.neoforged.moddev'
+}
+
+neoForge {
+    version = neoforge_version
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+    runs {
+        client {
+            client()
+            gameDirectory = file('runs/client')
+            if (project.hasProperty('dev_username')) {
+                programArguments.addAll('--username', dev_username, '--uuid', dev_uuid)
+            }
+        }
+        server {
+            server()
+            gameDirectory = file('runs/server')
+            programArguments.add('--nogui')
+        }
+    }
+}
+
+laidtorestLoader.tag('neoforge', [sourceSets.main.getTaskName(null, 'jarJar')])

@@ -1,0 +1,21 @@
+// Exposes this module's source and resource directories for loader jars to compile in.
+plugins {
+    id 'laidtorest-java'
+}
+
+configurations {
+    sharedJava {
+        canBeResolved = false
+        canBeConsumed = true
+    }
+    sharedResources {
+        canBeResolved = false
+        canBeConsumed = true
+    }
+}
+
+artifacts {
+    sharedJava sourceSets.main.java.sourceDirectories.singleFile
+    sharedResources sourceSets.main.resources.sourceDirectories.singleFile
+}
+

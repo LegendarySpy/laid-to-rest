@@ -1,0 +1,33 @@
+plugins {
+    id 'laidtorest-mod'
+}
+
+configurations {
+    sharedJava {
+        canBeResolved = true
+    }
+    sharedResources {
+        canBeResolved = true
+    }
+}
+
+dependencies {
+    compileOnly(project(':common')) {
+        attributes {
+            attribute(Attribute.of('dev.garon.laidtorest.loader', String), 'common')
+        }
+    }
+    sharedJava(project(path: ':common', configuration: 'sharedJava'))
+    sharedResources(project(path: ':common', configuration: 'sharedResources'))
+}
+
+tasks.named('compileJava', JavaCompile) {
+    dependsOn(configurations.sharedJava)
+    source(configurations.sharedJava)
+}
+
+processResources {
+    dependsOn(configurations.sharedResources)
+    from(configurations.sharedResources)
+}
+

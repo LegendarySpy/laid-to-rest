@@ -1,0 +1,60 @@
+plugins {
+    id 'laidtorest-java'
+}
+
+base {
+    archivesName = "${mod_id}-${project.name}-${minecraft_version}"
+}
+
+jar {
+    manifest {
+        attributes([
+                'Specification-Title'   : mod_name,
+                'Specification-Vendor'  : mod_author,
+                'Specification-Version' : project.version,
+                'Implementation-Title'  : project.name,
+                'Implementation-Version': project.version,
+                'Built-On-Minecraft'    : minecraft_version
+        ])
+    }
+}
+
+processResources {
+    var expandProps = [
+            'version'                      : version,
+            'minecraft_version'            : minecraft_version,
+            'minecraft_version_range'      : minecraft_version_range,
+            'fabric_version'               : fabric_version,
+            'fabric_loader_version'        : fabric_loader_version,
+            'neoforge_version'             : neoforge_version,
+            'neoforge_loader_version_range': neoforge_loader_version_range,
+            'mod_id'                       : mod_id,
+            'mod_name'                     : mod_name,
+            'mod_author'                   : mod_author,
+            'license'                      : license,
+            'description'                  : project.description,
+            'java_version'                 : java_version
+    ]
+    filesMatching(['META-INF/neoforge.mods.toml']) {
+        expand expandProps
+    }
+    filesMatching(['pack.mcmeta', 'fabric.mod.json', '*.mixins.json']) {
+        expand expandProps
+    }
+    inputs.properties(expandProps)
+}
+
+// Marks every variant and classpath with the loader it was compiled for.
+def loaderAttribute = Attribute.of('dev.garon.laidtorest.loader', String)
+ext.laidtorestLoader = [
+    tag: { String loader, List<String> extraConfigurations ->
+        (['apiElements', 'runtimeElements'] + extraConfigurations).each { variant ->
+            configurations.named(variant) { attributes { attribute(loaderAttribute, loader) } }
+        }
+        sourceSets.configureEach {
+            [it.compileClasspathConfigurationName, it.runtimeClasspathConfigurationName].each { variant ->
+                configurations.named(variant) { attributes { attribute(loaderAttribute, loader) } }
+            }
+        }
+    }
+]

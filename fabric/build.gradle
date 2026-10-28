@@ -1,0 +1,30 @@
+plugins {
+    id 'laidtorest-loader'
+    id 'net.fabricmc.fabric-loom'
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+}
+
+loom {
+    runs {
+        client {
+            client()
+            runDir('runs/client')
+            if (project.hasProperty('dev_username')) {
+                programArgs('--username', dev_username, '--uuid', dev_uuid)
+            }
+        }
+        server {
+            server()
+            runDir('runs/server')
+        }
+    }
+}
+
+laidtorestLoader.tag('fabric', ['includeInternal', 'modCompileClasspath'])
+
+
