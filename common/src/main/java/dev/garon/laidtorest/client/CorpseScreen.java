@@ -1,5 +1,6 @@
 package dev.garon.laidtorest.client;
 
+import dev.garon.laidtorest.compat.ClientCompat;
 import dev.garon.laidtorest.corpse.CorpseEntity;
 import dev.garon.laidtorest.inventory.RecoveryResult;
 import dev.garon.laidtorest.menu.CorpseMenu;
@@ -10,7 +11,6 @@ import java.util.Locale;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -135,7 +135,7 @@ public class CorpseScreen extends AbstractContainerScreen<CorpseMenu> {
 
         CorpseEntity body = body();
         if (body != null) {
-            PlayerFaceExtractor.extractRenderState(g, body.profile(), x + 9, y + HEADER_Y + 4, 16);
+            ClientCompat.drawFace(g, body.profile(), x + 9, y + HEADER_Y + 4, 16);
         }
     }
 

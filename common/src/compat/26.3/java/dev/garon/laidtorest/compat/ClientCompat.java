@@ -1,0 +1,45 @@
+package dev.garon.laidtorest.compat;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.component.ResolvableProfile;
+
+public final class ClientCompat {
+    private ClientCompat() {
+    }
+
+    public static void rotate(PoseStack poseStack, Axis axis, float degrees) {
+        poseStack.rotateDegrees(axis, degrees);
+    }
+
+    public static <S> void submitModel(OrderedSubmitNodeCollector collector, Model<? super S> model, S state, PoseStack poseStack,
+                                       RenderType type, int light, int overlay, int outline) {
+        collector.submitModel(model, state, poseStack, type, light, overlay, outline);
+    }
+
+    public static <S> void submitTintedModel(OrderedSubmitNodeCollector collector, Model<? super S> model, S state, PoseStack poseStack,
+                                             RenderType type, int light, int overlay, int tint, int outline) {
+        collector.submitModel(model, state, poseStack, type, light, overlay, tint, null, outline);
+    }
+
+    public static void submitPart(OrderedSubmitNodeCollector collector, ModelPart part, PoseStack poseStack, RenderType type,
+                                  int light, int overlay, int outline) {
+        collector.submitModelPart(part, poseStack, type, light, overlay, null, -1, outline);
+    }
+
+    public static RenderType armorType(Identifier texture, boolean glint) {
+        return glint ? RenderTypes.armorCutoutNoCullGlint(texture) : RenderTypes.armorCutoutNoCull(texture);
+    }
+
+    public static void drawFace(GuiGraphicsExtractor g, ResolvableProfile profile, int x, int y, int size) {
+        PlayerFaceExtractor.extractRenderState(g, profile, x, y, size);
+    }
+}
