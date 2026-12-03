@@ -5,6 +5,7 @@
 - Added support for Minecraft 1.21.1, 26.1 and 26.2, on Fabric and NeoForge.
 - On Minecraft 26.3, NeoForge 26.3.0.119 or newer is required.
 - Bodies keep their items when a world moves to a newer Minecraft version.
+- Take all puts Curios items (NeoForge) and Trinkets Updated items (Fabric) back into their original accessory slots.
 
 ## 1.0.0
 
