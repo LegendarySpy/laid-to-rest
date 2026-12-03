@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.component.ResolvableProfile;
+import org.jspecify.annotations.Nullable;
 
 public final class ClientCompat {
     private ClientCompat() {
@@ -38,6 +39,10 @@ public final class ClientCompat {
 
     public static RenderType armorType(Identifier texture, boolean glint) {
         return RenderTypes.armorCutoutNoCull(texture);
+    }
+
+    public static @Nullable RenderType armorGlintPass(boolean glint) {
+        return glint ? RenderTypes.armorEntityGlint() : null;
     }
 
     public static void drawFace(GuiGraphicsExtractor g, ResolvableProfile profile, int x, int y, int size) {

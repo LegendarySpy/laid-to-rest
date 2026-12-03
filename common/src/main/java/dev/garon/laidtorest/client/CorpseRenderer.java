@@ -306,6 +306,7 @@ public class CorpseRenderer extends CorpseRendererBase {
         }
         int dye = DyedItemColor.getOrDefault(stack, 0);
         boolean glint = stack.hasFoil();
+        int order = 1;
         for (int i = 0; i < layers.size(); i++) {
             EquipmentClientInfo.Layer layer = layers.get(i);
             int color = layer.dyeable().map(d -> dye != 0 ? dye : d.colorWhenUndyed().map(ARGB::opaque).orElse(0)).orElse(-1);
@@ -313,8 +314,13 @@ public class CorpseRenderer extends CorpseRendererBase {
                 continue;
             }
             RenderType type = ClientCompat.armorType(textures[i], glint);
-            ClientCompat.submitTintedModel(collector.order(i + 1), model, state, poseStack, type, state.lightCoords, OverlayTexture.NO_OVERLAY, color,
+            ClientCompat.submitTintedModel(collector.order(order++), model, state, poseStack, type, state.lightCoords, OverlayTexture.NO_OVERLAY, color,
                 state.outlineColor);
+            RenderType glintPass = ClientCompat.armorGlintPass(glint);
+            if (glintPass != null) {
+                ClientCompat.submitTintedModel(collector.order(order++), model, state, poseStack, glintPass, state.lightCoords, OverlayTexture.NO_OVERLAY,
+                    color, state.outlineColor);
+            }
             glint = false;
         }
         return true;
