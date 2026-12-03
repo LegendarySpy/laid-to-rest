@@ -25,7 +25,7 @@ public record SlotAddress(String provider, String group, int index, boolean cosm
     }
 
     public static SlotAddress equipment(EquipmentSlot slot) {
-        return new SlotAddress(VANILLA, GROUP_EQUIPMENT, slot.getIndex(), false);
+        return new SlotAddress(VANILLA, GROUP_EQUIPMENT, slot.getFilterFlag(), false);
     }
 
     public boolean isVanilla() {
@@ -37,7 +37,7 @@ public record SlotAddress(String provider, String group, int index, boolean cosm
             return null;
         }
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            if (slot.getIndex() == index) {
+            if (slot.getFilterFlag() == index) {
                 return slot;
             }
         }
