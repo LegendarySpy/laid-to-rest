@@ -1,15 +1,31 @@
 plugins {
     id 'laidtorest-loader'
-    id 'net.fabricmc.fabric-loom'
 }
+
+// Minecraft versions before 26.1 are obfuscated and need the remapping Loom with Mojang mappings.
+def remap = project.hasProperty('loom_remap') && loom_remap.toBoolean()
+apply plugin: remap ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
+def modImpl = remap ? 'modImplementation' : 'implementation'
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+    if (remap) {
+        mappings loom.officialMojangMappings()
+    }
+    add(modImpl, "net.fabricmc:fabric-loader:${fabric_loader_version}")
+    add(modImpl, "net.fabricmc.fabric-api:fabric-api:${fabric_version}")
 }
 
 loom {
+    if (remap) {
+        // The obfuscated game needs a refmap, which the legacy Mixin annotation processor writes.
+        mixin.useLegacyMixinAp = true
+        mixin.defaultRefmapName = 'laidtorest-refmap.json'
+    }
+    def accessWidener = file("src/compat/${compat}/resources/laidtorest.accesswidener")
+    if (accessWidener.exists()) {
+        accessWidenerPath = accessWidener
+    }
     runs {
         client {
             client()
@@ -28,3 +44,15 @@ loom {
 laidtorestLoader.tag('fabric', ['includeInternal', 'modCompileClasspath'])
 
 
+
+if (remap) {
+    // Loom only adds the refmap to mixin configs it owns; the shared one arrives from common.
+    tasks.named('processResources') {
+        doLast {
+            def config = new File(destinationDir, 'laidtorest.mixins.json')
+            def json = new groovy.json.JsonSlurper().parse(config)
+            json.refmap = 'laidtorest-refmap.json'
+            config.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json))
+        }
+    }
+}

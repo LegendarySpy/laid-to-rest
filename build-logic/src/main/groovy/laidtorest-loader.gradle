@@ -21,13 +21,40 @@ dependencies {
     sharedResources(project(path: ':common', configuration: 'sharedResources'))
 }
 
+// Compat files replace same-path files from src/main (see laidtorest-shared-source), both in common and in this loader.
+def compatRoot = rootProject.file("common/src/compat/${compat}")
+def ownCompatRoot = file("src/compat/${compat}")
+sourceSets.main.java.srcDir(new File(ownCompatRoot, 'java'))
+sourceSets.main.resources.srcDir(new File(ownCompatRoot, 'resources'))
+
+def shadowedBy = { File dir ->
+    dir.directory ? fileTree(dir).files.collect { dir.toPath().relativize(it.toPath()).toString() }.toSet() : [] as Set
+}
+def commonMainJava = rootProject.file('common/src/main/java').toPath()
+def commonMainResources = rootProject.file('common/src/main/resources').toPath()
+def ownMainJava = file('src/main/java').toPath()
+def ownMainResources = file('src/main/resources').toPath()
+def shadowedCommonJava = shadowedBy(new File(compatRoot, 'java'))
+def shadowedCommonResources = shadowedBy(new File(compatRoot, 'resources'))
+def shadowedOwnJava = shadowedBy(new File(ownCompatRoot, 'java'))
+def shadowedOwnResources = shadowedBy(new File(ownCompatRoot, 'resources'))
+
 tasks.named('compileJava', JavaCompile) {
     dependsOn(configurations.sharedJava)
     source(configurations.sharedJava)
+    exclude {
+        def path = it.file.toPath()
+        def rel = it.relativePath.pathString
+        (path.startsWith(commonMainJava) && shadowedCommonJava.contains(rel)) || (path.startsWith(ownMainJava) && shadowedOwnJava.contains(rel))
+    }
 }
 
 processResources {
     dependsOn(configurations.sharedResources)
     from(configurations.sharedResources)
+    exclude {
+        def path = it.file.toPath()
+        def rel = it.relativePath.pathString
+        (path.startsWith(commonMainResources) && shadowedCommonResources.contains(rel)) || (path.startsWith(ownMainResources) && shadowedOwnResources.contains(rel))
+    }
 }
-

@@ -16,6 +16,13 @@ repositories {
     mavenCentral()
 }
 
+dependencies {
+    // Minecraft 26.1+ ships jspecify; older versions need it on the compile classpath only.
+    if (project.hasProperty('jspecify_compile_only')) {
+        compileOnly 'org.jspecify:jspecify:1.0.0'
+    }
+}
+
 testing {
     suites {
         test {
