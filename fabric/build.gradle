@@ -6,6 +6,7 @@ plugins {
 def remap = project.hasProperty('loom_remap') && loom_remap.toBoolean()
 apply plugin: remap ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
 def modImpl = remap ? 'modImplementation' : 'implementation'
+def modCompile = remap ? 'modCompileOnly' : 'compileOnly'
 
 repositories {
     maven {
@@ -13,16 +14,26 @@ repositories {
         url = uri('https://maven.nucleoid.xyz/releases')
         content { includeGroup('eu.pb4') }
     }
+    maven {
+        name = 'TerraformersMC'
+        url = uri('https://maven.terraformersmc.com/releases')
+        content { includeGroup('dev.emi') }
+    }
+    maven {
+        name = 'Ladysnake'
+        url = uri('https://maven.ladysnake.org/releases')
+        content { includeGroup('org.ladysnake.cardinal-components-api') }
+    }
 }
 
 dependencies {
-    compileOnly "eu.pb4:trinkets:${trinkets_version}"
     minecraft "com.mojang:minecraft:${minecraft_version}"
     if (remap) {
         mappings loom.officialMojangMappings()
     }
     add(modImpl, "net.fabricmc:fabric-loader:${fabric_loader_version}")
     add(modImpl, "net.fabricmc.fabric-api:fabric-api:${fabric_version}")
+    add(modCompile, trinkets_artifact)
 }
 
 loom {
