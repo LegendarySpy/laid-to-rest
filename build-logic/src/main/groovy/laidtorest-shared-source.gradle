@@ -14,8 +14,13 @@ configurations {
     }
 }
 
+// Code that differs between Minecraft versions lives in src/compat/<compat>/java, selected by versions/<mc>.properties.
+def compatJava = file("src/compat/${compat}/java")
+sourceSets.main.java.srcDir(compatJava)
+
 artifacts {
-    sharedJava sourceSets.main.java.sourceDirectories.singleFile
+    sharedJava file('src/main/java')
+    sharedJava compatJava
     sharedResources sourceSets.main.resources.sourceDirectories.singleFile
 }
 
