@@ -2,7 +2,7 @@
 
 ## 1.1.0
 
-- Added support for Minecraft 26.1 and 26.2, on Fabric and NeoForge.
+- Added support for Minecraft 1.21.1, 26.1 and 26.2, on Fabric and NeoForge.
 
 ## 1.0.0
 

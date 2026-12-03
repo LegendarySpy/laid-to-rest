@@ -5,7 +5,7 @@
 
 <p align="center">
   <b>Your body stays where you fell, tells how you died, and keeps your things safe until you come back.</b><br>
-  Minecraft 26.1, 26.2, 26.3 · Fabric and NeoForge
+  Minecraft 1.21.1, 26.1, 26.2, 26.3 · Fabric and NeoForge
 </p>
 
 <p align="center">
@@ -88,8 +88,8 @@ Both files are created in your `config` folder on first launch.
 
 | Loader | Requires |
 |---|---|
-| Fabric | Minecraft 26.1, 26.2 or 26.3, Fabric Loader 0.20.1+, Fabric API |
-| NeoForge | Minecraft 26.1.2, 26.2 or 26.3, with the matching NeoForge release |
+| Fabric | Minecraft 1.21.1, 26.1, 26.2 or 26.3, Fabric Loader 0.20.1+, Fabric API |
+| NeoForge | Minecraft 1.21.1, 26.1.2, 26.2 or 26.3, with the matching NeoForge release |
 
 Install it on both the server and every client.
 
@@ -104,13 +104,13 @@ Install it on both the server and every client.
 
 ## Building from source
 
-Requires Java 25.
+Requires Java 25 (Java 21 for 1.21.1).
 
 ```sh
 ./gradlew build
 ```
 
-The Fabric and NeoForge jars are written to `fabric/build/libs` and `neoforge/build/libs`. Pass `-Pmc=26.1`, `-Pmc=26.2` or `-Pmc=26.3` (the default) to build for another Minecraft version. To run a development client, use `./gradlew :fabric:runClient` or `./gradlew :neoforge:runClient`. Add `dev_username` and `dev_uuid` to your user-level `~/.gradle/gradle.properties` to see your own skin in development.
+The Fabric and NeoForge jars are written to `fabric/build/libs` and `neoforge/build/libs`. Pass `-Pmc=1.21.1`, `-Pmc=26.1`, `-Pmc=26.2` or `-Pmc=26.3` (the default) to build for another Minecraft version. To run a development client, use `./gradlew :fabric:runClient` or `./gradlew :neoforge:runClient`. Add `dev_username` and `dev_uuid` to your user-level `~/.gradle/gradle.properties` to see your own skin in development.
 
 ## License
 
