@@ -53,7 +53,8 @@ final class CuriosProvider implements InventoryProvider {
         if (index < 0 || index >= stacks.getSlots() || !stacks.getStackInSlot(index).isEmpty()) {
             return 0;
         }
-        if (!CuriosApi.isStackValid(new SlotContext(origin.group(), player, index, origin.cosmetic(), true), stack)) {
+        SlotContext context = new SlotContext(origin.group(), player, index, origin.cosmetic(), true);
+        if (!CuriosApi.isStackValid(context, stack) || !CuriosApi.getCurio(stack).map(c -> c.canEquip(context)).orElse(true)) {
             return 0;
         }
         ItemStack placed = stack.copyWithCount(Math.min(stack.getCount(), stack.getMaxStackSize()));
