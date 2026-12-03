@@ -22,7 +22,7 @@ final class CuriosProvider implements InventoryProvider {
 
     @Override
     public void snapshot(ServerPlayer player, Map<ItemStack, SlotAddress> provenance) {
-        ICuriosItemHandler handler = CuriosApi.getCuriosInventoryOrNull(player);
+        ICuriosItemHandler handler = CuriosApi.getCuriosInventory(player).orElse(null);
         if (handler == null) {
             return;
         }
@@ -43,7 +43,7 @@ final class CuriosProvider implements InventoryProvider {
 
     @Override
     public int restoreToOrigin(ServerPlayer player, SlotAddress origin, ItemStack stack) {
-        ICuriosItemHandler handler = CuriosApi.getCuriosInventoryOrNull(player);
+        ICuriosItemHandler handler = CuriosApi.getCuriosInventory(player).orElse(null);
         ICurioStacksHandler slot = handler == null ? null : handler.getCurios().get(origin.group());
         if (slot == null) {
             return 0;
