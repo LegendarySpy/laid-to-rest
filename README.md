@@ -97,7 +97,7 @@ Install it on both the server and every client.
 
 - **keepInventory** is respected: if the game rule keeps your items, no body is created.
 - **Totems** work as normal; a death you survive doesn't leave a body.
-- **Items from other mods** that drop on death go into the body too. Accessory items go back to their original slots too, if the slot is empty and still accepts them: Curios on NeoForge, Trinkets Updated on Fabric. Anything else comes back into your inventory.
+- **Items from other mods** that drop on death go into the body too. Accessory items go back to their original slots too, if the slot is empty and still accepts them: Curios on NeoForge, Trinkets Updated on Fabric 26.x, and the original Trinkets on Fabric 1.21.1. Anything else comes back into your inventory.
 - **Other corpse or grave mods:** don't run Laid to Rest alongside another mod that also captures death drops.
 - **Resource packs** that change armor or skin layouts fall back to plain textures if a scene can't be painted onto them.
 - **Saves:** bodies are stored per world in `<world>/laidtorest/`, one small file each, with a backup copy kept on every write.
