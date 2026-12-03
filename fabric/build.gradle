@@ -7,7 +7,16 @@ def remap = project.hasProperty('loom_remap') && loom_remap.toBoolean()
 apply plugin: remap ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
 def modImpl = remap ? 'modImplementation' : 'implementation'
 
+repositories {
+    maven {
+        name = 'Nucleoid'
+        url = uri('https://maven.nucleoid.xyz/releases')
+        content { includeGroup('eu.pb4') }
+    }
+}
+
 dependencies {
+    compileOnly "eu.pb4:trinkets:${trinkets_version}"
     minecraft "com.mojang:minecraft:${minecraft_version}"
     if (remap) {
         mappings loom.officialMojangMappings()
