@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- Added support for Minecraft 26.1 and 26.2, on Fabric and NeoForge.
+
 ## 1.0.0
 
 First release, for Minecraft 26.3 on Fabric and NeoForge.

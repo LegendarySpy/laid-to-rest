@@ -15,7 +15,11 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew build
+      - name: Build every Minecraft version
+        run: |
+          for f in versions/*.properties; do
+            ./gradlew -Pmc="$(basename "$f" .properties)" build
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: laidtorest-jars
