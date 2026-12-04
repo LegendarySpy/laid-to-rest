@@ -4,6 +4,7 @@ import dev.garon.laidtorest.LaidToRest;
 import dev.garon.laidtorest.command.LaidToRestCommands;
 import dev.garon.laidtorest.corpse.CorpseEntity;
 import dev.garon.laidtorest.death.DeathCapture;
+import dev.garon.laidtorest.inventory.RecoveryService;
 import dev.garon.laidtorest.menu.CorpseMenu;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +16,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.MenuType;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
@@ -49,6 +51,10 @@ public final class LaidToRestNeoForge {
         ENTITIES.register(modBus);
         MENUS.register(modBus);
         LaidToRest.init(FMLPaths.CONFIGDIR.get(), CORPSE, MENU);
+
+        if (ModList.get().isLoaded("curios")) {
+            RecoveryService.registerProvider(new CuriosProvider());
+        }
 
         IEventBus bus = NeoForge.EVENT_BUS;
         bus.addListener((ServerStartingEvent e) -> LaidToRest.onServerStarting(e.getServer()));

@@ -26,4 +26,16 @@ neoForge {
     }
 }
 
+repositories {
+    maven {
+        name = 'Curios'
+        url = uri('https://maven.theillusivec4.top')
+        content { includeGroup('top.theillusivec4.curios') }
+    }
+}
+
+dependencies {
+    compileOnly "top.theillusivec4.curios:curios-neoforge:${curios_version}"
+}
+
 laidtorestLoader.tag('neoforge', [sourceSets.main.getTaskName(null, 'jarJar')])

@@ -4,6 +4,7 @@ import dev.garon.laidtorest.LaidToRest;
 import dev.garon.laidtorest.command.LaidToRestCommands;
 import dev.garon.laidtorest.corpse.CorpseEntity;
 import dev.garon.laidtorest.death.DeathCapture;
+import dev.garon.laidtorest.inventory.RecoveryService;
 import dev.garon.laidtorest.menu.CorpseMenu;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -35,6 +36,9 @@ public final class LaidToRestFabric implements ModInitializer {
     public void onInitialize() {
         LaidToRest.init(FabricLoader.getInstance().getConfigDir(), () -> CORPSE, () -> MENU);
         DeathCapture.enableSpawnBuffering();
+        if (FabricLoader.getInstance().isModLoaded("trinkets")) {
+            RecoveryService.registerProvider(new TrinketsProvider());
+        }
         ServerLifecycleEvents.SERVER_STARTING.register(LaidToRest::onServerStarting);
         ServerLifecycleEvents.SERVER_STOPPED.register(LaidToRest::onServerStopped);
         ServerTickEvents.END_SERVER_TICK.register(LaidToRest::onServerTick);

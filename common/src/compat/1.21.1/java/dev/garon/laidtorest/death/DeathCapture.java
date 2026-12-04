@@ -151,6 +151,18 @@ public final class DeathCapture {
         if (placement != null) {
             CorpseEntity.spawn(level, record);
         }
+        for (ItemEntity drop : claimed) {
+            SlotAddress origin = ctx.provenance.getOrDefault(drop.getItem(), SlotAddress.UNKNOWN);
+            for (InventoryProvider provider : RecoveryService.providers()) {
+                if (provider.id().equals(origin.provider())) {
+                    try {
+                        provider.claimed(player, origin, drop.getItem());
+                    } catch (RuntimeException e) {
+                        LaidToRest.LOG.error("Provider {} failed to release {}", provider.id(), origin, e);
+                    }
+                }
+            }
+        }
         return claimed;
     }
 

@@ -18,5 +18,8 @@
     "fabric-api": "*",
     "minecraft": "${fabric_minecraft_range}",
     "java": ">=${java_version}"
+  },
+  "suggests": {
+    "trinkets_updated": "*"
   }
 }
