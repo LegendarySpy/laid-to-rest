@@ -208,7 +208,13 @@ public final class DeathCapture {
         if (store == null) {
             return false;
         }
-        if (store.get(body.id()) != null) {
+        CorpseRecord existing = store.get(body.id());
+        if (existing != null) {
+            UUID projection = store.projection(existing.id);
+            if (existing.bodyAvailable && (projection == null || !(level.getEntity(projection) instanceof CorpseEntity))) {
+                CorpseEntity.spawn(level, existing);
+                store.markDirty(existing);
+            }
             return true;
         }
         if (body.items().size() > CorpseRecord.MAX_ENTRIES) {

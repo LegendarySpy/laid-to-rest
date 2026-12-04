@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import dev.garon.laidtorest.LaidToRest;
 import dev.garon.laidtorest.interop.OtherBodies;
 import dev.garon.laidtorest.inventory.SlotAddress;
+import dev.garon.laidtorest.storage.CorpseStore;
 import eu.pb4.graves.GravesApi;
 import eu.pb4.graves.event.PlayerGraveCreationEvent;
 import eu.pb4.graves.grave.Grave;
@@ -12,9 +13,11 @@ import eu.pb4.graves.other.VanillaInventoryMask;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
@@ -37,6 +40,25 @@ final class UniversalGraves {
                 OtherBodies.later(() -> replace(level, pos));
             }
         });
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (server.getTickCount() % 200 == 0 && LaidToRest.config().replaceOtherCorpseMods()) {
+                dropAdopted(server);
+            }
+        });
+    }
+
+    /** A crash can save our body without Universal Graves saving that its grave is gone; a grave we already hold is removed. */
+    private static void dropAdopted(MinecraftServer server) {
+        CorpseStore store = CorpseStore.getIfOpen(server);
+        if (store == null) {
+            return;
+        }
+        for (Grave grave : List.copyOf(GravesApi.getAllGraves())) {
+            if (!grave.isRemoved() && store.get(OtherBodies.id("graves:" + grave.getId())) != null) {
+                grave.asInventory().clearContent();
+                grave.destroyGrave(server, server.getPlayerList().getPlayer(grave.getProfile().getId()));
+            }
+        }
     }
 
     private static void replace(ServerLevel level, BlockPos pos) {
