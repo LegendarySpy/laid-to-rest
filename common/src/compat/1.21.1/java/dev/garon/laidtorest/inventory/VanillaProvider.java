@@ -34,11 +34,6 @@ public final class VanillaProvider implements InventoryProvider {
     }
 
     @Override
-    public int priority() {
-        return 200;
-    }
-
-    @Override
     public int restoreToOrigin(ServerPlayer player, SlotAddress origin, ItemStack stack) {
         Inventory inv = player.getInventory();
         EquipmentSlot equip = origin.equipmentSlot();

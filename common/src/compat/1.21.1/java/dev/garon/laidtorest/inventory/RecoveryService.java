@@ -2,10 +2,10 @@ package dev.garon.laidtorest.inventory;
 
 import dev.garon.laidtorest.LaidToRest;
 import dev.garon.laidtorest.config.LaidToRestConfig;
+import dev.garon.laidtorest.mixin.LivingEntityInvoker;
 import dev.garon.laidtorest.storage.CorpseRecord;
 import dev.garon.laidtorest.storage.CorpseStore;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -23,9 +23,9 @@ public final class RecoveryService {
     private RecoveryService() {
     }
 
+    /** Providers restore in registration order after vanilla, so slot-granting gear is worn before accessories go back. */
     public static void registerProvider(InventoryProvider provider) {
         PROVIDERS.add(provider);
-        PROVIDERS.sort(Comparator.comparingInt(InventoryProvider::priority));
     }
 
     public static List<InventoryProvider> providers() {
@@ -75,22 +75,31 @@ public final class RecoveryService {
         }
 
         for (InventoryProvider provider : PROVIDERS) {
-            for (CustodyEntry e : pending) {
-                if (e.stack().isEmpty() || !providerOwns(provider, e.origin())) {
-                    continue;
-                }
-                int accepted = provider.restoreToOrigin(player, e.origin(), e.stack());
-                if (accepted > 0) {
-                    boolean whole = accepted == e.stack().getCount();
-                    e.debit(Math.min(accepted, e.stack().getCount()));
-                    changed = true;
-                    if (whole) {
-                        moved++;
+            boolean placed;
+            do {
+                placed = false;
+                for (CustodyEntry e : pending) {
+                    if (e.stack().isEmpty() || !providerOwns(provider, e.origin())) {
+                        continue;
                     }
-                } else if (e.origin().equipmentSlot() != null) {
-                    keptGear = true;
+                    int accepted = provider.restoreToOrigin(player, e.origin(), e.stack());
+                    if (accepted > 0) {
+                        boolean whole = accepted == e.stack().getCount();
+                        e.debit(Math.min(accepted, e.stack().getCount()));
+                        changed = true;
+                        placed = true;
+                        if (whole) {
+                            moved++;
+                        }
+                    } else if (e.origin().equipmentSlot() != null) {
+                        keptGear = true;
+                    }
                 }
-            }
+                if (placed) {
+                    // Applies slot modifiers from what was just placed now instead of next tick, then retries newly granted slots.
+                    ((LivingEntityInvoker) player).laidtorest$detectEquipmentUpdates();
+                }
+            } while (placed);
         }
 
         for (CustodyEntry e : pending) {

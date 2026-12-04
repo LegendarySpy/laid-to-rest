@@ -44,12 +44,19 @@ final class CuriosProvider implements InventoryProvider {
     @Override
     public int restoreToOrigin(ServerPlayer player, SlotAddress origin, ItemStack stack) {
         ICuriosItemHandler handler = CuriosApi.getCuriosInventory(player).orElse(null);
-        ICurioStacksHandler slot = handler == null ? null : handler.getCurios().get(origin.group());
+        if (handler == null) {
+            return 0;
+        }
+        ICurioStacksHandler slot = handler.getCurios().get(origin.group());
+        int index = origin.index();
+        if (slot != null && index >= slot.getSlots()) {
+            CuriosSlots.resize(handler, slot);
+            slot = handler.getCurios().get(origin.group());
+        }
         if (slot == null) {
             return 0;
         }
         IDynamicStackHandler stacks = origin.cosmetic() ? slot.getCosmeticStacks() : slot.getStacks();
-        int index = origin.index();
         if (index < 0 || index >= stacks.getSlots() || !stacks.getStackInSlot(index).isEmpty()) {
             return 0;
         }
@@ -59,6 +66,10 @@ final class CuriosProvider implements InventoryProvider {
         }
         ItemStack placed = stack.copyWithCount(Math.min(stack.getCount(), stack.getMaxStackSize()));
         stacks.setStackInSlot(index, placed);
+        // Curios itself only adds the slots this curio grants on its next tick.
+        if (!origin.cosmetic() && handler.isSlotActive(origin.group(), index)) {
+            handler.addTransientSlotModifiers(CuriosSlots.granted(placed, context));
+        }
         return placed.getCount();
     }
 }

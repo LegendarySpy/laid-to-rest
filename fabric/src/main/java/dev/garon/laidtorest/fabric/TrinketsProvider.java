@@ -39,6 +39,15 @@ final class TrinketsProvider implements InventoryProvider {
         }
     }
 
+    /** Trinkets Updated drops cosmetic stacks without emptying their slot, so respawning would copy them back. */
+    @Override
+    public void claimed(ServerPlayer player, SlotAddress origin, ItemStack stack) {
+        TrinketSlotAccess access = TrinketsApi.getAttachment(player).getSlotAccess(origin.group(), origin.index(), origin.cosmetic());
+        if (access != null && access.get() == stack) {
+            access.set(ItemStack.EMPTY);
+        }
+    }
+
     @Override
     public int restoreToOrigin(ServerPlayer player, SlotAddress origin, ItemStack stack) {
         TrinketAttachment attachment = TrinketsApi.getAttachment(player);
