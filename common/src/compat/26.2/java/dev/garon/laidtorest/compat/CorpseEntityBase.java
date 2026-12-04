@@ -15,6 +15,14 @@ public abstract class CorpseEntityBase extends Entity {
     }
 
     @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide()) {
+            interpolation.interpolate();
+        }
+    }
+
+    @Override
     public InterpolationHandler getInterpolation() {
         return interpolation;
     }
