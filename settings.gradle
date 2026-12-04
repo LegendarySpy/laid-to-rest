@@ -21,6 +21,21 @@ plugins {
 }
 
 rootProject.name = 'laidtorest'
+
+// Pick the Minecraft version with -Pmc=<version>; each one is described in versions/<version>.properties.
+def mcTarget = providers.gradleProperty('mc').getOrElse('26.3')
+def versionProps = new Properties()
+def versionFile = file("versions/${mcTarget}.properties")
+if (!versionFile.exists()) {
+    def known = file('versions').listFiles().collect { it.name - '.properties' }.sort()
+    throw new GradleException("Unknown Minecraft version '${mcTarget}'. Use -Pmc=<one of ${known.join(', ')}>")
+}
+versionFile.withInputStream { versionProps.load(it) }
+gradle.beforeProject { Project p ->
+    p.extensions.extraProperties.set('mc_target', mcTarget)
+    versionProps.each { k, v -> p.extensions.extraProperties.set(k, v) }
+}
+
 includeBuild('build-logic')
 include('common')
 include('fabric')

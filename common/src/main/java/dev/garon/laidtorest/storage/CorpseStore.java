@@ -256,7 +256,7 @@ public final class CorpseStore {
     private @Nullable CorpseRecord tryRead(Path f) {
         try {
             CompoundTag tag = NbtIo.readCompressed(f, NbtAccounter.create(MAX_RECORD_BYTES));
-            return CorpseRecord.load(tag, server.registryAccess());
+            return CorpseRecord.load(tag, server.registryAccess(), server.getFixerUpper());
         } catch (IOException | RuntimeException e) {
             LaidToRest.LOG.error("Could not read corpse record {}", f, e);
             return null;

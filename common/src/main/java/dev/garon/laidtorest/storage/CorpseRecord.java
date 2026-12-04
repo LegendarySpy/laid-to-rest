@@ -1,6 +1,8 @@
 package dev.garon.laidtorest.storage;
 
+import com.mojang.datafixers.DataFixer;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.Dynamic;
 import dev.garon.laidtorest.corpse.BodyEnvironment;
 import dev.garon.laidtorest.corpse.BodyPose;
 import dev.garon.laidtorest.corpse.SceneCause;
@@ -25,6 +27,7 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.level.Level;
@@ -150,7 +153,7 @@ public final class CorpseRecord {
         RegistryOps<Tag> ops = registries.createSerializationContext(NbtOps.INSTANCE);
         CompoundTag t = new CompoundTag();
         t.putInt("schema", SCHEMA);
-        t.putInt("data_version", SharedConstants.getCurrentVersion().dataVersion().version());
+        t.putInt("data_version", dataVersion());
         t.store("id", UUIDUtil.CODEC, id);
         t.store("owner", UUIDUtil.CODEC, owner);
         t.putString("owner_name", ownerName);
@@ -200,12 +203,13 @@ public final class CorpseRecord {
         return t;
     }
 
-    public static CorpseRecord load(CompoundTag t, HolderLookup.Provider registries) {
+    public static CorpseRecord load(CompoundTag t, HolderLookup.Provider registries, DataFixer fixer) {
         RegistryOps<Tag> ops = registries.createSerializationContext(NbtOps.INSTANCE);
         int schema = t.getIntOr("schema", 0);
         if (schema > SCHEMA) {
             throw new IllegalStateException("Record schema " + schema + " is newer than this version of Laid to Rest (" + SCHEMA + ")");
         }
+        int dataVersion = t.getIntOr("data_version", dataVersion());
         UUID id = t.read("id", UUIDUtil.CODEC).orElseThrow(() -> new IllegalStateException("record without id"));
         UUID owner = t.read("owner", UUIDUtil.CODEC).orElseThrow(() -> new IllegalStateException("record without owner"));
         String ownerName = t.getStringOr("owner_name", "?");
@@ -246,13 +250,14 @@ public final class CorpseRecord {
             SlotAddress origin = et.read("origin", SlotAddress.CODEC).orElse(SlotAddress.UNKNOWN);
             Optional<Tag> opaque = Optional.ofNullable(et.get("opaque"));
             if (opaque.isPresent()) {
-                r.entries.add(new CustodyEntry(entryId, origin, opaque.get(), et.getStringOr("error", "undecodable")));
+                r.entries.add(new CustodyEntry(entryId, origin, upgrade(fixer, opaque.get(), dataVersion), et.getStringOr("error", "undecodable")));
                 continue;
             }
             Tag item = et.get("item");
             if (item == null) {
                 continue;
             }
+            item = upgrade(fixer, item, dataVersion);
             DataResult<ItemStack> decoded = ItemStack.CODEC.parse(ops, item);
             Optional<ItemStack> stack = decoded.result();
             if (stack.isPresent() && !stack.get().isEmpty()) {
@@ -263,6 +268,15 @@ public final class CorpseRecord {
             }
         }
         return r;
+    }
+
+    private static int dataVersion() {
+        return SharedConstants.getCurrentVersion().dataVersion().version();
+    }
+
+    /** Brings item data saved by an older Minecraft up to date; a no-op for current or newer data. */
+    private static Tag upgrade(DataFixer fixer, Tag item, int fromVersion) {
+        return fixer.update(References.ITEM_STACK, new Dynamic<>(NbtOps.INSTANCE, item), fromVersion, dataVersion()).getValue();
     }
 
     private static ResourceKey<Level> dimension(String id) {

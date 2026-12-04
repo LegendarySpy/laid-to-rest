@@ -7,6 +7,8 @@ import dev.garon.laidtorest.client.scene.SceneDecals;
 import dev.garon.laidtorest.client.scene.ScenePainter;
 import dev.garon.laidtorest.client.scene.SceneTextures;
 import dev.garon.laidtorest.client.scene.SkinLayout;
+import dev.garon.laidtorest.compat.ClientCompat;
+import dev.garon.laidtorest.compat.CorpseRendererBase;
 import dev.garon.laidtorest.corpse.BodyEnvironment;
 import dev.garon.laidtorest.corpse.BodyPose;
 import dev.garon.laidtorest.corpse.CorpseEntity;
@@ -19,7 +21,6 @@ import net.minecraft.client.model.geom.PartNames;
 import net.minecraft.client.renderer.PlayerSkinRenderCache;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.ArmorModelSet;
-import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.layers.EquipmentLayerRenderer;
 import net.minecraft.client.renderer.item.ItemModelResolver;
@@ -47,7 +48,7 @@ import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.phys.AABB;
 
 /** Draws the posed body with its death scene, decals and props, or an arm above a shallow burial. */
-public class CorpseRenderer extends EntityRenderer<CorpseEntity, CorpseRenderState> {
+public class CorpseRenderer extends CorpseRendererBase {
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.HEAD};
     private static final Identifier SKELETON = Identifier.withDefaultNamespace("textures/entity/skeleton/skeleton.png");
     private static final Identifier ARROW = Identifier.withDefaultNamespace("textures/entity/projectiles/arrow.png");
@@ -241,9 +242,9 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity, CorpseRenderSta
         CorpseBodyModel model = state.skeleton ? skeleton : state.slim ? slim : wide;
         poseStack.pushPose();
         poseStack.translate(0.0, 0.13 + state.bob, 0.0);
-        poseStack.rotateDegrees(Axis.YP, 180.0f - state.bodyYaw);
+        ClientCompat.rotate(poseStack, Axis.YP, 180.0f - state.bodyYaw);
         // Lay the standing model down: face down for impact deaths and the drowned, face up otherwise.
-        poseStack.rotateDegrees(Axis.XP, state.faceDown ? -90.0f : 90.0f);
+        ClientCompat.rotate(poseStack, Axis.XP, state.faceDown ? -90.0f : 90.0f);
         poseStack.translate(0.0, -1.0, 0.0);
         poseStack.scale(-1.0f, -1.0f, 1.0f);
         poseStack.translate(0.0, -1.501, 0.0);
@@ -257,7 +258,7 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity, CorpseRenderSta
                 : null;
             bodyType = treated != null ? model.renderType(treated) : skin.renderType();
         }
-        collector.submitModel(model, state, poseStack, bodyType, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
+        ClientCompat.submitModel(collector, model, state, poseStack, bodyType, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
         ArmorModelSet<CorpseBodyModel> armor = state.slim ? slimArmor : wideArmor;
         for (EquipmentSlot slot : ARMOR) {
             if (slot == EquipmentSlot.HEAD && state.rolledHelmet) {
@@ -305,15 +306,21 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity, CorpseRenderSta
         }
         int dye = DyedItemColor.getOrDefault(stack, 0);
         boolean glint = stack.hasFoil();
+        int order = 1;
         for (int i = 0; i < layers.size(); i++) {
             EquipmentClientInfo.Layer layer = layers.get(i);
             int color = layer.dyeable().map(d -> dye != 0 ? dye : d.colorWhenUndyed().map(ARGB::opaque).orElse(0)).orElse(-1);
             if (color == 0) {
                 continue;
             }
-            RenderType type = glint ? RenderTypes.armorCutoutNoCullGlint(textures[i]) : RenderTypes.armorCutoutNoCull(textures[i]);
-            collector.order(i + 1).submitModel(model, state, poseStack, type, state.lightCoords, OverlayTexture.NO_OVERLAY, color, null,
+            RenderType type = ClientCompat.armorType(textures[i], glint);
+            ClientCompat.submitTintedModel(collector.order(order++), model, state, poseStack, type, state.lightCoords, OverlayTexture.NO_OVERLAY, color,
                 state.outlineColor);
+            RenderType glintPass = ClientCompat.armorGlintPass(glint);
+            if (glintPass != null) {
+                ClientCompat.submitTintedModel(collector.order(order++), model, state, poseStack, glintPass, state.lightCoords, OverlayTexture.NO_OVERLAY,
+                    color, state.outlineColor);
+            }
             glint = false;
         }
         return true;
@@ -386,7 +393,7 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity, CorpseRenderSta
     private static void submitProps(CorpseRenderState state, ModelPart stuck, PoseStack poseStack, SubmitNodeCollector collector) {
         poseStack.pushPose();
         poseStack.translate(0.0, state.bob, 0.0);
-        poseStack.rotateDegrees(Axis.YP, 180.0f - state.bodyYaw);
+        ClientCompat.rotate(poseStack, Axis.YP, 180.0f - state.bodyYaw);
         // Lying face up, the head points toward +Z in this frame.
         boolean stings = state.cause == SceneCause.STING;
         RenderType stuckType = RenderTypes.entityCutout(stings ? STINGER : ARROW);
@@ -396,8 +403,8 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity, CorpseRenderSta
             poseStack.pushPose();
             // Head buried in the body's upward face, shaft leaning back the way it flew in.
             poseStack.translate(-0.25 + a * 0.5, 0.24, 0.5 - b * 1.15);
-            poseStack.rotateDegrees(Axis.YP, ScenePainter.hash(i, 3, state.seed) * 360f);
-            poseStack.rotateDegrees(Axis.ZP, -90f + 15f + ScenePainter.hash(i, 4, state.seed) * 30f);
+            ClientCompat.rotate(poseStack, Axis.YP, ScenePainter.hash(i, 3, state.seed) * 360f);
+            ClientCompat.rotate(poseStack, Axis.ZP, -90f + 15f + ScenePainter.hash(i, 4, state.seed) * 30f);
             // Model units are already pixels/16; shift so the tip sits just inside the body.
             if (stings) {
                 poseStack.scale(3f, 3f, 3f);
@@ -406,7 +413,7 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity, CorpseRenderSta
                 poseStack.translate(-1.5 / 16.0, 0.0, 0.0);
             }
             stuck.resetPose();
-            collector.submitModelPart(stuck, poseStack, stuckType, state.lightCoords, OverlayTexture.NO_OVERLAY, null, -1, state.outlineColor);
+            ClientCompat.submitPart(collector, stuck, poseStack, stuckType, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
             poseStack.popPose();
         }
         if (!state.kelpItem.isEmpty()) {
@@ -440,12 +447,12 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity, CorpseRenderSta
     private static void submitTrident(CorpseRenderState state, ModelPart trident, PoseStack poseStack, SubmitNodeCollector collector) {
         poseStack.pushPose();
         poseStack.translate(0.0, state.bob, 0.0);
-        poseStack.rotateDegrees(Axis.YP, 180.0f - state.bodyYaw);
+        ClientCompat.rotate(poseStack, Axis.YP, 180.0f - state.bodyYaw);
         poseStack.translate(0.08, 0.3, 0.2);
-        poseStack.rotateDegrees(Axis.YP, (state.seed & 63) * 5f);
-        poseStack.rotateDegrees(Axis.ZP, 18f);
+        ClientCompat.rotate(poseStack, Axis.YP, (state.seed & 63) * 5f);
+        ClientCompat.rotate(poseStack, Axis.ZP, 18f);
         trident.resetPose();
-        collector.submitModelPart(trident, poseStack, RenderTypes.entityCutout(TRIDENT_TEXTURE), state.lightCoords, OverlayTexture.NO_OVERLAY, null, -1,
+        ClientCompat.submitPart(collector, trident, poseStack, RenderTypes.entityCutout(TRIDENT_TEXTURE), state.lightCoords, OverlayTexture.NO_OVERLAY,
             state.outlineColor);
         poseStack.popPose();
     }
@@ -455,7 +462,7 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity, CorpseRenderSta
         int light = state.lightCoords;
         poseStack.pushPose();
         poseStack.translate(x, y, z);
-        poseStack.rotateDegrees(Axis.YP, yaw);
+        ClientCompat.rotate(poseStack, Axis.YP, yaw);
         collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(texture), (pose, buffer) -> {
             vertex(buffer, pose, -half, 0, -half, 0, 0, light);
             vertex(buffer, pose, -half, 0, half, 0, 1, light);
@@ -469,7 +476,7 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity, CorpseRenderSta
     private static void submitDroppedHeld(CorpseRenderState state, PoseStack poseStack, SubmitNodeCollector collector) {
         poseStack.pushPose();
         poseStack.translate(0.0, state.bob, 0.0);
-        poseStack.rotateDegrees(Axis.YP, 180.0f - state.bodyYaw);
+        ClientCompat.rotate(poseStack, Axis.YP, 180.0f - state.bodyYaw);
         if (!state.rightHandItemState.isEmpty()) {
             flat(state, state.rightHandItemState, poseStack, collector, -0.62f, 0.03f, 0.05f, 60f + (state.seed & 31), 0.75f);
         }
@@ -483,9 +490,9 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity, CorpseRenderSta
                              float z, float yaw, float scale) {
         poseStack.pushPose();
         poseStack.translate(x, y, z);
-        poseStack.rotateDegrees(Axis.YP, yaw);
+        ClientCompat.rotate(poseStack, Axis.YP, yaw);
         // Face up, so the lit front of the item sprite is the side you see.
-        poseStack.rotateDegrees(Axis.XP, -90f);
+        ClientCompat.rotate(poseStack, Axis.XP, -90f);
         poseStack.scale(scale, scale, scale);
         item.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
         poseStack.popPose();
@@ -500,17 +507,17 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity, CorpseRenderSta
         arm.z = 0;
         float tilt = (((state.seed >>> 20) & 31) - 15) * 1.2f;
         poseStack.pushPose();
-        poseStack.rotateDegrees(Axis.YP, 180.0f - state.bodyYaw);
+        ClientCompat.rotate(poseStack, Axis.YP, 180.0f - state.bodyYaw);
         // Unflipped model space puts the hand at the top; the shoulder sits under the surface.
         poseStack.translate(0.0, -0.3, 0.0);
-        poseStack.rotateDegrees(Axis.ZP, tilt);
-        poseStack.rotateDegrees(Axis.XP, -tilt * 0.6f);
-        collector.submitModelPart(arm, poseStack, skin.renderType(), state.lightCoords, OverlayTexture.NO_OVERLAY, null, -1, state.outlineColor);
+        ClientCompat.rotate(poseStack, Axis.ZP, tilt);
+        ClientCompat.rotate(poseStack, Axis.XP, -tilt * 0.6f);
+        ClientCompat.submitPart(collector, arm, poseStack, skin.renderType(), state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
         poseStack.popPose();
     }
 
     @Override
-    protected AABB getBoundingBoxForCulling(CorpseEntity entity, float partialTicks) {
+    protected AABB cullingBox(CorpseEntity entity, float partialTicks) {
         return entity.getBoundingBox().inflate(1.6, 0.6, 1.6);
     }
 

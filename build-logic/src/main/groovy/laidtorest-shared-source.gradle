@@ -14,8 +14,30 @@ configurations {
     }
 }
 
-artifacts {
-    sharedJava sourceSets.main.java.sourceDirectories.singleFile
-    sharedResources sourceSets.main.resources.sourceDirectories.singleFile
+// Code that differs between Minecraft versions lives in src/compat/<compat>/{java,resources}, selected by versions/<mc>.properties.
+// A compat file at the same relative path as a file in src/main replaces it for that version.
+def compatJava = file("src/compat/${compat}/java")
+def compatResources = file("src/compat/${compat}/resources")
+sourceSets.main.java.srcDir(compatJava)
+sourceSets.main.resources.srcDir(compatResources)
+
+def shadowed = { File compatDir ->
+    compatDir.directory ? fileTree(compatDir).files.collect { compatDir.toPath().relativize(it.toPath()).toString() }.toSet() : [] as Set
+}
+def shadowedJava = shadowed(compatJava)
+def shadowedResources = shadowed(compatResources)
+def mainJava = file('src/main/java').toPath()
+def mainResources = file('src/main/resources').toPath()
+tasks.named('compileJava') {
+    exclude { it.file.toPath().startsWith(mainJava) && shadowedJava.contains(it.relativePath.pathString) }
+}
+tasks.named('processResources') {
+    exclude { it.file.toPath().startsWith(mainResources) && shadowedResources.contains(it.relativePath.pathString) }
 }
 
+artifacts {
+    sharedJava file('src/main/java')
+    sharedJava compatJava
+    sharedResources file('src/main/resources')
+    sharedResources compatResources
+}

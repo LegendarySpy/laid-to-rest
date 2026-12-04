@@ -1,6 +1,7 @@
 name: Release
 
 # Push a tag like v1.0.0 to publish. The tag must match `version` in gradle.properties.
+# Each Minecraft version in versions/ is built and published on its own.
 # Modrinth and CurseForge are skipped until their project IDs (repository variables MODRINTH_ID,
 # CURSEFORGE_ID) and tokens (secrets MODRINTH_TOKEN, CURSEFORGE_TOKEN) are set.
 on:
@@ -13,6 +14,29 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mc: '1.21.1'
+            java: 21
+            fabric_games: '1.21.1'
+            neoforge_games: '1.21.1'
+          - mc: '26.1'
+            java: 25
+            fabric_games: |
+              26.1
+              26.1.1
+              26.1.2
+            neoforge_games: '26.1.2'
+          - mc: '26.2'
+            java: 25
+            fabric_games: '26.2'
+            neoforge_games: '26.2'
+          - mc: '26.3'
+            java: 25
+            fabric_games: '26.3'
+            neoforge_games: '26.3'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -29,7 +53,7 @@ jobs:
             exit 1
           fi
 
-      - run: ./gradlew build
+      - run: ./gradlew -Pmc=${{ matrix.mc }} build
 
       - name: Release notes
         run: awk '/^## /{if (found) exit; if ($2 == ver) found=1; next} found' ver="${GITHUB_REF_NAME#v}" CHANGELOG.md > notes.md
@@ -40,8 +64,8 @@ jobs:
           name: Laid to Rest ${{ github.ref_name }}
           body_path: notes.md
           files: |
-            fabric/build/libs/laidtorest-fabric-*.jar
-            neoforge/build/libs/laidtorest-neoforge-*.jar
+            fabric/build/libs/laidtorest-fabric-${{ matrix.mc }}-*.jar
+            neoforge/build/libs/laidtorest-neoforge-${{ matrix.mc }}-*.jar
 
       - name: Publish Fabric
         if: vars.MODRINTH_ID != '' || vars.CURSEFORGE_ID != ''
@@ -51,14 +75,14 @@ jobs:
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           curseforge-id: ${{ vars.CURSEFORGE_ID }}
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          files: fabric/build/libs/laidtorest-fabric-*.jar
-          name: Laid to Rest ${{ github.ref_name }} (Fabric)
-          version: ${{ github.ref_name }}+fabric
+          files: fabric/build/libs/laidtorest-fabric-${{ matrix.mc }}-*.jar
+          name: Laid to Rest ${{ github.ref_name }} (Fabric ${{ matrix.mc }})
+          version: ${{ github.ref_name }}+fabric.${{ matrix.mc }}
           changelog-file: notes.md
           loaders: fabric
-          game-versions: '26.3'
+          game-versions: ${{ matrix.fabric_games }}
           dependencies: fabric-api(required)
-          java: 25
+          java: ${{ matrix.java }}
 
       - name: Publish NeoForge
         if: vars.MODRINTH_ID != '' || vars.CURSEFORGE_ID != ''
@@ -68,10 +92,10 @@ jobs:
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           curseforge-id: ${{ vars.CURSEFORGE_ID }}
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          files: neoforge/build/libs/laidtorest-neoforge-*.jar
-          name: Laid to Rest ${{ github.ref_name }} (NeoForge)
-          version: ${{ github.ref_name }}+neoforge
+          files: neoforge/build/libs/laidtorest-neoforge-${{ matrix.mc }}-*.jar
+          name: Laid to Rest ${{ github.ref_name }} (NeoForge ${{ matrix.mc }})
+          version: ${{ github.ref_name }}+neoforge.${{ matrix.mc }}
           changelog-file: notes.md
           loaders: neoforge
-          game-versions: '26.3'
-          java: 25
+          game-versions: ${{ matrix.neoforge_games }}
+          java: ${{ matrix.java }}

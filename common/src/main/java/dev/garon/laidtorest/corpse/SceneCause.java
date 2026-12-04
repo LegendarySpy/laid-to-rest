@@ -1,12 +1,12 @@
 package dev.garon.laidtorest.corpse;
 
+import dev.garon.laidtorest.compat.Compat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
-import net.minecraft.world.entity.EntityTypes;
 
 /** The visual death scene a corpse tells. Chosen from damage type keys and tags, never from message text. */
 public enum SceneCause {
@@ -62,7 +62,7 @@ public enum SceneCause {
         register(s -> s.is(DamageTypes.IN_WALL) || s.is(DamageTypes.CRAMMING), SUFFOCATION);
         register(s -> s.is(DamageTypeTags.IS_PROJECTILE), PROJECTILE);
         register(s -> s.getEntity() != null
-            && (s.getEntity().getType() == EntityTypes.SPIDER || s.getEntity().getType() == EntityTypes.CAVE_SPIDER), COBWEB);
+            && (Compat.isSpider(s.getEntity().getType())), COBWEB);
         register(s -> s.is(DamageTypeTags.IS_FALL) || s.is(DamageTypes.FLY_INTO_WALL), FALL);
         // Tridents count as projectiles; check them before the generic projectile scene.
         register(s -> s.is(DamageTypes.TRIDENT), TRIDENT);

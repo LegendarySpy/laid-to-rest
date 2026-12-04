@@ -1,6 +1,8 @@
 package dev.garon.laidtorest.corpse;
 
 import dev.garon.laidtorest.LaidToRest;
+import dev.garon.laidtorest.compat.Compat;
+import dev.garon.laidtorest.compat.CorpseEntityBase;
 import dev.garon.laidtorest.inventory.CustodyEntry;
 import dev.garon.laidtorest.inventory.RecoveryResult;
 import dev.garon.laidtorest.inventory.RecoveryService;
@@ -32,8 +34,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.InterpolationHandler;
-import net.minecraft.world.entity.LinearInterpolationHandler;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -48,7 +48,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /** The visible body: a projection of a {@link CorpseRecord}. Removing it never touches the items. */
-public class CorpseEntity extends Entity {
+public class CorpseEntity extends CorpseEntityBase {
     public static final float WIDTH = 1.0f;
     public static final float HEIGHT = 0.5f;
 
@@ -109,12 +109,6 @@ public class CorpseEntity extends Entity {
 
     public CorpseEntity(EntityType<? extends CorpseEntity> type, Level level) {
         super(type, level);
-    }
-
-    /** Server sends positions every couple of ticks; the client glides between them. */
-    @Override
-    protected InterpolationHandler createInterpolationHandler() {
-        return LinearInterpolationHandler.create(this, 3);
     }
 
     public static AABB boxAt(Vec3 pos) {
@@ -676,7 +670,7 @@ public class CorpseEntity extends Entity {
 
     @Override
     public PushReaction getPistonPushReaction() {
-        return PushReaction.IGNORE_ENTITY;
+        return Compat.pistonIgnore();
     }
 
     @Override
