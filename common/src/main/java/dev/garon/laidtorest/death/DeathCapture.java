@@ -204,13 +204,19 @@ public final class DeathCapture {
     /** Gives a body left by another corpse mod, outside of any death, a place among ours. */
     public static boolean adopt(ServerLevel level, OtherBodies.Body body) {
         CorpseStore store = CorpseStore.getIfOpen(level.getServer());
-        if (store == null || body.items().size() > CorpseRecord.MAX_ENTRIES) {
+        if (store == null) {
+            return false;
+        }
+        if (store.get(body.id()) != null) {
+            return true;
+        }
+        if (body.items().size() > CorpseRecord.MAX_ENTRIES) {
             return false;
         }
         long seed = level.getRandom().nextLong();
         Placement.Result placement = Placement.find(level, new Vec3(body.pos().x, Math.max(body.pos().y, level.getMinY() + 1), body.pos().z), null);
         CorpseRecord record = new CorpseRecord(
-            UUID.randomUUID(), body.owner(), body.ownerName(), ResolvableProfile.createUnresolved(body.owner()),
+            body.id(), body.owner(), body.ownerName(), ResolvableProfile.createUnresolved(body.owner()),
             level.dimension(), body.pos(), level.getGameTime(), System.currentTimeMillis(), body.message(), "",
             SceneCause.GENERIC, level.getRandom().nextFloat() * 360f - 180f, seed, 0,
             BodyPose.forDeath(SceneCause.GENERIC, false, placement != null && placement.tight(), seed)
