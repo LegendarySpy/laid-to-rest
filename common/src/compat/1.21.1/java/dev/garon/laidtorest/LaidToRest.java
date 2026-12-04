@@ -19,7 +19,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.level.ChunkPos;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -94,7 +93,7 @@ public final class LaidToRest {
         }
     }
 
-    /** A crash can save the world without a body that was spawned just before it, so spawn it again once its chunk is loaded. */
+    /** A crash can save the world without a body that was spawned just before it, so spawn it again once its chunk is ticking. */
     private static void respawnMissingBodies(MinecraftServer server, CorpseStore store) {
         for (CorpseRecord record : List.copyOf(store.all())) {
             UUID projection = store.projection(record.id);
@@ -103,7 +102,7 @@ public final class LaidToRest {
                 continue;
             }
             BlockPos pos = BlockPos.containing(record.anchor);
-            if (level.isLoaded(pos) && level.areEntitiesLoaded(new ChunkPos(pos).toLong())) {
+            if (level.isPositionEntityTicking(pos)) {
                 CorpseEntity.spawn(level, record);
             }
         }

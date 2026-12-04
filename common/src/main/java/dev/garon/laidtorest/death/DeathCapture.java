@@ -159,8 +159,12 @@ public final class DeathCapture {
             if (kept.entries().size() + items.size() > CorpseRecord.MAX_ENTRIES) {
                 return false;
             }
+            int before = kept.entries().size();
             items.forEach(item -> kept.addEntry(item.origin(), item.stack()));
-            store.commit(kept);
+            if (!store.commit(kept)) {
+                kept.truncateEntries(before);
+                return false;
+            }
             return true;
         }
         ServerLevel level = player.level();
@@ -216,6 +220,9 @@ public final class DeathCapture {
             }
             return true;
         }
+        if (store.isAdopted(body.id())) {
+            return true;
+        }
         if (body.items().size() > CorpseRecord.MAX_ENTRIES) {
             return false;
         }
@@ -227,7 +234,11 @@ public final class DeathCapture {
             SceneCause.GENERIC, level.getRandom().nextFloat() * 360f - 180f, seed, 0,
             BodyPose.forDeath(SceneCause.GENERIC, false, placement != null && placement.tight(), seed)
         );
-        return place(store, level, record, placement, body.items());
+        boolean placed = place(store, level, record, placement, body.items());
+        if (placed) {
+            store.markAdopted(body.id());
+        }
+        return placed;
     }
 
     private static boolean place(CorpseStore store, ServerLevel level, CorpseRecord record, Placement.@Nullable Result placement,

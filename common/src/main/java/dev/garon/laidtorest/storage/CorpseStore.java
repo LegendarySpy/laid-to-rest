@@ -6,6 +6,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -33,6 +34,8 @@ public final class CorpseStore {
     private final MinecraftServer server;
     private final Path corpseDir;
     private final Path quarantineDir;
+    private final Path adoptedFile;
+    private final Set<UUID> adopted = new HashSet<>();
     private final Map<UUID, CorpseRecord> records = new HashMap<>();
     private final Map<UUID, UUID> projections = new HashMap<>();
     private final Set<UUID> dirty = new HashSet<>();
@@ -44,6 +47,7 @@ public final class CorpseStore {
         Path root = server.getWorldPath(new LevelResource(LaidToRest.MOD_ID));
         this.corpseDir = root.resolve("corpses");
         this.quarantineDir = root.resolve("quarantine");
+        this.adoptedFile = root.resolve("adopted.txt");
     }
 
     public static void open(MinecraftServer server) {
@@ -107,11 +111,28 @@ public final class CorpseStore {
     }
 
     /** Writes a custody change now. A failed write is logged; the in-memory record remains authoritative. */
-    public void commit(CorpseRecord record) {
+    public boolean commit(CorpseRecord record) {
         record.revision++;
         dirty.remove(record.id);
-        write(record);
+        boolean written = write(record);
         notifyChanged(record);
+        return written;
+    }
+
+    /** Whether a body from another corpse mod was already taken in, even if its record has since been recovered and deleted. */
+    public boolean isAdopted(UUID foreignId) {
+        return adopted.contains(foreignId);
+    }
+
+    public void markAdopted(UUID foreignId) {
+        if (adopted.add(foreignId)) {
+            try {
+                Files.createDirectories(adoptedFile.getParent());
+                Files.writeString(adoptedFile, foreignId + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            } catch (IOException e) {
+                LaidToRest.LOG.warn("Could not record adopted body {}", foreignId, e);
+            }
+        }
     }
 
     /** Marks non-custody state (position, age, environment) to be written with the next batch. */
@@ -221,6 +242,19 @@ public final class CorpseStore {
     }
 
     private void loadAll() {
+        try {
+            if (Files.isRegularFile(adoptedFile)) {
+                for (String line : Files.readAllLines(adoptedFile)) {
+                    try {
+                        adopted.add(UUID.fromString(line.trim()));
+                    } catch (IllegalArgumentException ignored) {
+                        // skip a line cut short by a crash
+                    }
+                }
+            }
+        } catch (IOException e) {
+            LaidToRest.LOG.warn("Could not read adopted bodies from {}", adoptedFile, e);
+        }
         if (Files.isDirectory(corpseDir)) {
             try (DirectoryStream<Path> files = Files.newDirectoryStream(corpseDir, "*.dat")) {
                 for (Path f : files) {

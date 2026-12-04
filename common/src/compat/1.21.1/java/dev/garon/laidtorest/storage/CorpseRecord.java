@@ -99,6 +99,13 @@ public final class CorpseRecord {
         return Collections.unmodifiableList(entries);
     }
 
+    /** Undoes entries added after the record had {@code size} of them. */
+    public void truncateEntries(int size) {
+        while (entries.size() > size) {
+            entries.remove(entries.size() - 1);
+        }
+    }
+
     public CustodyEntry addEntry(SlotAddress origin, ItemStack stack) {
         CustodyEntry e = new CustodyEntry(nextEntryId++, origin, stack);
         entries.add(e);
