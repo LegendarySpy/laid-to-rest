@@ -4,17 +4,20 @@ import dev.garon.laidtorest.LaidToRest;
 import dev.garon.laidtorest.command.LaidToRestCommands;
 import dev.garon.laidtorest.corpse.CorpseEntity;
 import dev.garon.laidtorest.death.DeathCapture;
+import dev.garon.laidtorest.interop.OtherBodies;
 import dev.garon.laidtorest.inventory.RecoveryService;
 import dev.garon.laidtorest.menu.CorpseMenu;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
@@ -22,8 +25,10 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -62,6 +67,16 @@ public final class LaidToRestNeoForge {
         bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer player) {
                 LaidToRest.onPlayerLeave(player);
+            }
+        });
+        bus.addListener((EntityJoinLevelEvent e) -> {
+            if (e.getLevel() instanceof ServerLevel level) {
+                OtherBodies.onEntityLoad(level, e.getEntity());
+            }
+        });
+        bus.addListener((ChunkEvent.Load e) -> {
+            if (e.getLevel() instanceof ServerLevel level && e.getChunk() instanceof LevelChunk chunk) {
+                chunk.getBlockEntities().values().forEach(blockEntity -> OtherBodies.onBlockEntityLoad(level, blockEntity));
             }
         });
         // Lowest priority: other mods (accessory APIs, keep-on-death rules) have already settled the final drops.

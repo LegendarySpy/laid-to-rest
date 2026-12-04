@@ -48,5 +48,8 @@ public final class LaidToRestFabric implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(LaidToRest::onServerTick);
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> LaidToRest.onPlayerLeave(handler.player));
         CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> LaidToRestCommands.register(dispatcher));
+        if (FabricLoader.getInstance().isModLoaded("universal-graves")) {
+            UniversalGraves.register();
+        }
     }
 }

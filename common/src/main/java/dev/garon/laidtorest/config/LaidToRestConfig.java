@@ -17,12 +17,13 @@ public record LaidToRestConfig(
     int skeletonAfterMinutes,
     boolean burialMarkerAccess,
     double reach,
-    boolean fallbackToLastSafePosition
+    boolean fallbackToLastSafePosition,
+    boolean replaceOtherCorpseMods
 ) {
     public enum Access { OWNER, TEAM, PUBLIC }
 
     public static LaidToRestConfig defaults() {
-        return new LaidToRestConfig(Access.OWNER, true, 300, 60, true, 4.5, true);
+        return new LaidToRestConfig(Access.OWNER, true, 300, 60, true, 4.5, true, true);
     }
 
     public static LaidToRestConfig load(Path file) {
@@ -43,7 +44,8 @@ public record LaidToRestConfig(
             parseInt(p.getProperty("skeletonAfterMinutes"), d.skeletonAfterMinutes, 0, 100_000),
             parseBool(p.getProperty("burialMarkerAccess"), d.burialMarkerAccess),
             parseDouble(p.getProperty("reach"), d.reach, 2.0, 8.0),
-            parseBool(p.getProperty("fallbackToLastSafePosition"), d.fallbackToLastSafePosition)
+            parseBool(p.getProperty("fallbackToLastSafePosition"), d.fallbackToLastSafePosition),
+            parseBool(p.getProperty("replaceOtherCorpseMods"), d.replaceOtherCorpseMods)
         );
         if (!Files.exists(file)) {
             c.write(file);
@@ -68,8 +70,10 @@ public record LaidToRestConfig(
             reach=%s
             # Place void/unsafe deaths at the player's last safe position in the same dimension.
             fallbackToLastSafePosition=%s
+            # Turn bodies and graves from Corpse, GraveStone and Universal Graves into Laid to Rest bodies.
+            replaceOtherCorpseMods=%s
             """.formatted(access.name(), operatorAccess, emptyBodySeconds, skeletonAfterMinutes, burialMarkerAccess,
-            reach, fallbackToLastSafePosition);
+            reach, fallbackToLastSafePosition, replaceOtherCorpseMods);
         try {
             Files.createDirectories(file.getParent());
             try (Writer w = Files.newBufferedWriter(file)) {

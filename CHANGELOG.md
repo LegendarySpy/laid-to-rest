@@ -7,6 +7,7 @@
 - Bodies keep their items when a world moves to a newer Minecraft version.
 - Take all puts Curios items (NeoForge), Trinkets Updated items (Fabric 26.x) and Trinkets items (Fabric 1.21.1) back into their original accessory slots.
 - Cosmetic Trinkets Updated items are no longer duplicated when you respawn.
+- Bodies and graves from Corpse, GraveStone and Universal Graves become Laid to Rest bodies, and new deaths leave ours instead.
 
 ## 1.0.0
 

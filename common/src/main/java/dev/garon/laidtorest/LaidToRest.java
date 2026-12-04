@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.garon.laidtorest.config.LaidToRestConfig;
 import dev.garon.laidtorest.corpse.CorpseEntity;
 import dev.garon.laidtorest.death.DeathCapture;
+import dev.garon.laidtorest.interop.OtherBodies;
 import dev.garon.laidtorest.menu.CorpseMenu;
 import dev.garon.laidtorest.storage.CorpseStore;
 import java.nio.file.Path;
@@ -76,6 +77,7 @@ public final class LaidToRest {
             return;
         }
         store.tick();
+        OtherBodies.tick();
         if (server.getTickCount() % 40 == 0) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 DeathCapture.trackSafePosition(player);
@@ -89,6 +91,7 @@ public final class LaidToRest {
     }
 
     public static void onServerStopped(MinecraftServer server) {
+        OtherBodies.clear();
         CorpseStore.close(server);
     }
 }

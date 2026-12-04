@@ -24,6 +24,11 @@ repositories {
         url = uri('https://maven.ladysnake.org/releases')
         content { includeGroup('org.ladysnake.cardinal-components-api') }
     }
+    maven {
+        name = 'Modrinth'
+        url = uri('https://api.modrinth.com/maven')
+        content { includeGroup('maven.modrinth') }
+    }
 }
 
 dependencies {
@@ -34,6 +39,7 @@ dependencies {
     add(modImpl, "net.fabricmc:fabric-loader:${fabric_loader_version}")
     add(modImpl, "net.fabricmc.fabric-api:fabric-api:${fabric_version}")
     add(modCompile, trinkets_artifact)
+    add(modCompile, "maven.modrinth:universal-graves:${universal_graves_version}")
 }
 
 loom {
