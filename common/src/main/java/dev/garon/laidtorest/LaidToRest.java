@@ -6,14 +6,20 @@ import dev.garon.laidtorest.corpse.CorpseEntity;
 import dev.garon.laidtorest.death.DeathCapture;
 import dev.garon.laidtorest.interop.OtherBodies;
 import dev.garon.laidtorest.menu.CorpseMenu;
+import dev.garon.laidtorest.storage.CorpseRecord;
 import dev.garon.laidtorest.storage.CorpseStore;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
 import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.level.ChunkPos;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -78,9 +84,27 @@ public final class LaidToRest {
         }
         store.tick();
         OtherBodies.tick();
+        if (server.getTickCount() % 100 == 0) {
+            respawnMissingBodies(server, store);
+        }
         if (server.getTickCount() % 40 == 0) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 DeathCapture.trackSafePosition(player);
+            }
+        }
+    }
+
+    /** A crash can save the world without a body that was spawned just before it, so spawn it again once its chunk is loaded. */
+    private static void respawnMissingBodies(MinecraftServer server, CorpseStore store) {
+        for (CorpseRecord record : List.copyOf(store.all())) {
+            UUID projection = store.projection(record.id);
+            ServerLevel level = server.getLevel(record.dimension);
+            if (level == null || !record.bodyAvailable || !record.hasOutstanding() || record.anchor == null || projection != null) {
+                continue;
+            }
+            BlockPos pos = BlockPos.containing(record.anchor);
+            if (level.isLoaded(pos) && level.areEntitiesLoaded(ChunkPos.containing(pos).pack())) {
+                CorpseEntity.spawn(level, record);
             }
         }
     }
