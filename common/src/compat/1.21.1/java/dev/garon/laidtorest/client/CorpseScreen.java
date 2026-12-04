@@ -200,6 +200,12 @@ public class CorpseScreen extends AbstractContainerScreen<CorpseMenu> {
     }
 
     @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
+        renderTooltip(g, mouseX, mouseY);
+    }
+
+    @Override
     protected void renderTooltip(GuiGraphics g, int mouseX, int mouseY) {
         super.renderTooltip(g, mouseX, mouseY);
         if (hoveredSlot != null && hoveredSlot.index < CustodyContainer.SIZE && menu.isSlotLocked(hoveredSlot.index)) {
