@@ -76,6 +76,7 @@ Both files are created in your `config` folder on first launch.
 | `burialMarkerAccess` | `true` | Allow recovering a shallow-buried body through its marker |
 | `reach` | `4.5` | How close you have to be to use a body, in blocks |
 | `fallbackToLastSafePosition` | `true` | Void deaths place the body at your last safe spot |
+| `replaceOtherCorpseMods` | `true` | Turns bodies and graves from other corpse mods into Laid to Rest bodies (see below) |
 
 **`laidtorest-client.properties`**: how bodies look to you.
 
@@ -98,7 +99,13 @@ Install it on both the server and every client.
 - **keepInventory** is respected: if the game rule keeps your items, no body is created.
 - **Totems** work as normal; a death you survive doesn't leave a body.
 - **Items from other mods** that drop on death go into the body too. Accessory items go back to their original slots too, if the slot is empty and still accepts them: Curios on NeoForge, Trinkets Updated on Fabric 26.x, and the original Trinkets on Fabric 1.21.1. Anything else comes back into your inventory.
-- **Other corpse or grave mods:** don't run Laid to Rest alongside another mod that also captures death drops.
+- **Other corpse or grave mods:** with the mods below installed, new deaths leave a Laid to Rest body instead, and their existing bodies and graves become Laid to Rest bodies with the same owner and items as their chunks load. Keep the other mod installed until every place with one of its bodies has been loaded once. Set `replaceOtherCorpseMods=false` to leave them alone. Other mods that capture death drops still conflict.
+
+  | Mod | Loader | Minecraft |
+  |---|---|---|
+  | [Corpse](https://modrinth.com/mod/corpse) | NeoForge | 1.21.1, 26.1, 26.2, 26.3 |
+  | [GraveStone](https://modrinth.com/mod/gravestone-mod) | NeoForge | 1.21.1, 26.1, 26.2, 26.3 |
+  | [Universal Graves](https://modrinth.com/mod/universal-graves) | Fabric | 1.21.1, 26.1, 26.2, 26.3 |
 - **Resource packs** that change armor or skin layouts fall back to plain textures if a scene can't be painted onto them.
 - **Saves:** bodies are stored per world in `<world>/laidtorest/`, one small file each, with a backup copy kept on every write.
 

@@ -6,6 +6,7 @@ import dev.garon.laidtorest.corpse.BodyPose;
 import dev.garon.laidtorest.corpse.CorpseEntity;
 import dev.garon.laidtorest.corpse.Placement;
 import dev.garon.laidtorest.corpse.SceneCause;
+import dev.garon.laidtorest.interop.OtherBodies;
 import dev.garon.laidtorest.inventory.InventoryProvider;
 import dev.garon.laidtorest.inventory.RecoveryService;
 import dev.garon.laidtorest.inventory.SlotAddress;
@@ -36,12 +37,13 @@ import org.jspecify.annotations.Nullable;
 public final class DeathCapture {
     private static final Map<UUID, Context> ACTIVE = new HashMap<>();
     private static final Map<UUID, GlobalPos> LAST_SAFE = new HashMap<>();
+    private static final Map<UUID, CorpseRecord> KEPT = new HashMap<>();
     private static final List<ItemEntity> BUFFER = new ArrayList<>();
     private static boolean buffering;
     private static @Nullable ServerPlayer bufferingFor;
 
     private record Context(Map<ItemStack, SlotAddress> provenance, DamageSource source, Vec3 pos, float yaw, boolean inWater,
-                           boolean inLava, boolean onGround, int arrows, int stingers, boolean poisoned, boolean withered) {
+                           boolean inLava, boolean onGround, int arrows, int stingers, boolean poisoned, boolean withered, long epochMillis) {
     }
 
     private DeathCapture() {
@@ -51,6 +53,7 @@ public final class DeathCapture {
         if (player.isSpectator() || player.level().getGameRules().get(GameRules.KEEP_INVENTORY)) {
             return;
         }
+        KEPT.remove(player.getUUID());
         Map<ItemStack, SlotAddress> provenance = new IdentityHashMap<>();
         for (InventoryProvider provider : RecoveryService.providers()) {
             try {
@@ -61,7 +64,7 @@ public final class DeathCapture {
         }
         ACTIVE.put(player.getUUID(), new Context(provenance, source, player.position(), player.getYRot(), player.isInWater(),
             player.isInLava(), player.onGround(), player.getArrowCount(), player.getStingerCount(),
-            player.hasEffect(MobEffects.POISON), player.hasEffect(MobEffects.WITHER)));
+            player.hasEffect(MobEffects.POISON), player.hasEffect(MobEffects.WITHER), System.currentTimeMillis()));
         if (buffering) {
             bufferingFor = player;
             BUFFER.clear();
@@ -89,12 +92,76 @@ public final class DeathCapture {
     /** Takes custody of the drops; returns those now owned by a corpse, or none if the record could not be saved. */
     public static List<ItemEntity> claim(ServerPlayer player, List<ItemEntity> drops) {
         Context ctx = ACTIVE.get(player.getUUID());
-        if (ctx == null || drops.isEmpty()) {
+        if (ctx == null) {
             return List.of();
         }
-        CorpseStore store = CorpseStore.getIfOpen(player.level().getServer());
-        if (store == null) {
+        List<ItemEntity> claimed = new ArrayList<>();
+        List<OtherBodies.Item> items = new ArrayList<>();
+        for (ItemEntity drop : drops) {
+            ItemStack stack = drop.getItem();
+            if (stack.isEmpty() || items.size() >= CorpseRecord.MAX_ENTRIES) {
+                continue;
+            }
+            items.add(new OtherBodies.Item(ctx.provenance.getOrDefault(stack, SlotAddress.UNKNOWN), stack.copy()));
+            claimed.add(drop);
+        }
+        if (!keep(player, ctx, items)) {
             return List.of();
+        }
+        for (ItemEntity drop : claimed) {
+            release(player, ctx.provenance.getOrDefault(drop.getItem(), SlotAddress.UNKNOWN), drop.getItem());
+        }
+        return claimed;
+    }
+
+    /** Keeps what another corpse mod took from this death; its saved copies are matched back to the snapshot for their slots. */
+    private static boolean keepTaken(ServerPlayer player, Context ctx, List<OtherBodies.Item> items) {
+        Map<ItemStack, SlotAddress> unmatched = new IdentityHashMap<>(ctx.provenance);
+        Map<ItemStack, SlotAddress> originals = new IdentityHashMap<>();
+        List<OtherBodies.Item> resolved = new ArrayList<>();
+        for (OtherBodies.Item item : items) {
+            ItemStack original = unmatched.keySet().stream().filter(s -> ItemStack.matches(s, item.stack())).findFirst().orElse(null);
+            if (original == null) {
+                resolved.add(item);
+                continue;
+            }
+            SlotAddress origin = unmatched.remove(original);
+            originals.put(original, origin);
+            resolved.add(new OtherBodies.Item(origin, item.stack()));
+        }
+        if (!keep(player, ctx, resolved)) {
+            return false;
+        }
+        originals.forEach((original, origin) -> release(player, origin, original));
+        return true;
+    }
+
+    private static void release(ServerPlayer player, SlotAddress origin, ItemStack stack) {
+        for (InventoryProvider provider : RecoveryService.providers()) {
+            if (provider.id().equals(origin.provider())) {
+                try {
+                    provider.claimed(player, origin, stack);
+                } catch (RuntimeException e) {
+                    LaidToRest.LOG.error("Provider {} failed to release {}", provider.id(), origin, e);
+                }
+            }
+        }
+    }
+
+    /** Puts items into this death's body, creating it the first time; false if they could not be saved. */
+    private static boolean keep(ServerPlayer player, Context ctx, List<OtherBodies.Item> items) {
+        CorpseStore store = CorpseStore.getIfOpen(player.level().getServer());
+        if (store == null || items.isEmpty() || items.size() > CorpseRecord.MAX_ENTRIES) {
+            return false;
+        }
+        CorpseRecord kept = KEPT.get(player.getUUID());
+        if (kept != null) {
+            if (kept.entries().size() + items.size() > CorpseRecord.MAX_ENTRIES) {
+                return false;
+            }
+            items.forEach(item -> kept.addEntry(item.origin(), item.stack()));
+            store.commit(kept);
+            return true;
         }
         ServerLevel level = player.level();
         long seed = player.getRandom().nextLong();
@@ -126,44 +193,46 @@ public final class DeathCapture {
         record.environment = ctx.inLava ? BodyEnvironment.LAVA : ctx.inWater ? BodyEnvironment.WATER
             : ctx.onGround ? BodyEnvironment.GROUND : BodyEnvironment.FALLING;
 
-        List<ItemEntity> claimed = new ArrayList<>();
-        for (ItemEntity drop : drops) {
-            ItemStack stack = drop.getItem();
-            if (stack.isEmpty() || record.entries().size() >= CorpseRecord.MAX_ENTRIES) {
-                continue;
-            }
-            SlotAddress origin = ctx.provenance.getOrDefault(stack, SlotAddress.UNKNOWN);
-            record.addEntry(origin, stack.copy());
-            claimed.add(drop);
+        if (!place(store, level, record, placement, items)) {
+            LaidToRest.LOG.error("Could not persist a corpse for {}; leaving normal drops", player.getName().getString());
+            return false;
         }
-        if (claimed.isEmpty()) {
-            return List.of();
+        KEPT.put(player.getUUID(), record);
+        return true;
+    }
+
+    /** Gives a body left by another corpse mod, outside of any death, a place among ours. */
+    public static boolean adopt(ServerLevel level, OtherBodies.Body body) {
+        CorpseStore store = CorpseStore.getIfOpen(level.getServer());
+        if (store == null || body.items().size() > CorpseRecord.MAX_ENTRIES) {
+            return false;
         }
+        long seed = level.getRandom().nextLong();
+        Placement.Result placement = Placement.find(level, body.pos(), null);
+        CorpseRecord record = new CorpseRecord(
+            UUID.randomUUID(), body.owner(), body.ownerName(), ResolvableProfile.createUnresolved(body.owner()),
+            level.dimension(), body.pos(), level.getGameTime(), System.currentTimeMillis(), body.message(), "",
+            SceneCause.GENERIC, level.getRandom().nextFloat() * 360f - 180f, seed, 0,
+            BodyPose.forDeath(SceneCause.GENERIC, false, placement != null && placement.tight(), seed)
+        );
+        return place(store, level, record, placement, body.items());
+    }
+
+    private static boolean place(CorpseStore store, ServerLevel level, CorpseRecord record, Placement.@Nullable Result placement,
+                                 List<OtherBodies.Item> items) {
+        items.forEach(item -> record.addEntry(item.origin(), item.stack()));
         if (placement != null) {
             record.anchor = placement.pos();
         } else {
             record.bodyAvailable = false;
         }
         if (!store.create(record)) {
-            LaidToRest.LOG.error("Could not persist a corpse for {}; leaving normal drops", player.getName().getString());
-            return List.of();
+            return false;
         }
         if (placement != null) {
             CorpseEntity.spawn(level, record);
         }
-        for (ItemEntity drop : claimed) {
-            SlotAddress origin = ctx.provenance.getOrDefault(drop.getItem(), SlotAddress.UNKNOWN);
-            for (InventoryProvider provider : RecoveryService.providers()) {
-                if (provider.id().equals(origin.provider())) {
-                    try {
-                        provider.claimed(player, origin, drop.getItem());
-                    } catch (RuntimeException e) {
-                        LaidToRest.LOG.error("Provider {} failed to release {}", provider.id(), origin, e);
-                    }
-                }
-            }
-        }
-        return claimed;
+        return true;
     }
 
     public static void end(ServerPlayer player) {
@@ -178,7 +247,13 @@ public final class DeathCapture {
                 }
             }
         }
+        Context ctx = ACTIVE.get(player.getUUID());
+        if (ctx != null && LaidToRest.config().replaceOtherCorpseMods()) {
+            // Other mods stamp the death a moment before the drop phase starts.
+            OtherBodies.takeFromDeath(player, ctx.pos, ctx.epochMillis - 1000, items -> keepTaken(player, ctx, items));
+        }
         ACTIVE.remove(player.getUUID());
+        KEPT.remove(player.getUUID());
     }
 
     /** Low-frequency hint for void and unsafe deaths; never written to disk. */
@@ -200,5 +275,6 @@ public final class DeathCapture {
     public static void forget(UUID player) {
         LAST_SAFE.remove(player);
         ACTIVE.remove(player);
+        KEPT.remove(player);
     }
 }
