@@ -42,7 +42,7 @@ public final class OtherBodies {
     public record Item(SlotAddress origin, ItemStack stack) {
     }
 
-    public record Body(UUID owner, String ownerName, Component message, Vec3 pos, List<Item> items) {
+    public record Body(UUID id, UUID owner, String ownerName, Component message, Vec3 pos, List<Item> items) {
     }
 
     private record Found(Body body, long timestamp, Runnable remove) {
@@ -120,6 +120,11 @@ public final class OtherBodies {
         }
     }
 
+    /** The same foreign body always maps to the same id, so adopting it twice can be told apart from adopting two. */
+    public static UUID id(String key) {
+        return UUID.nameUUIDFromBytes(("laidtorest:other:" + key).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
     private static void adopt(ServerLevel level, @Nullable Found found) {
         if (found != null && !found.body.items().isEmpty()) {
             replace(level, found.body, found.remove);
@@ -142,13 +147,13 @@ public final class OtherBodies {
 
     private static @Nullable Found read(ServerLevel level, Entity entity) {
         // setRemoved skips Corpse's remove(), which would drop the items again.
-        return readDeath(level, entity.saveWithoutId(new CompoundTag()).getCompound("Death"), entity.position(),
+        return readDeath(level, "corpse:" + entity.getUUID(), entity.saveWithoutId(new CompoundTag()).getCompound("Death"), entity.position(),
             () -> entity.setRemoved(Entity.RemovalReason.DISCARDED));
     }
 
     private static @Nullable Found read(ServerLevel level, BlockEntity blockEntity) {
         BlockPos pos = blockEntity.getBlockPos();
-        return readDeath(level, blockEntity.saveWithoutMetadata(level.registryAccess()).getCompound("Death"), Vec3.atBottomCenterOf(pos), () -> {
+        return readDeath(level, "gravestone:" + level.dimension() + pos, blockEntity.saveWithoutMetadata(level.registryAccess()).getCompound("Death"), Vec3.atBottomCenterOf(pos), () -> {
             if (blockEntity instanceof Clearable clearable) {
                 clearable.clearContent();
             }
@@ -156,7 +161,7 @@ public final class OtherBodies {
         });
     }
 
-    private static @Nullable Found readDeath(ServerLevel level, CompoundTag death, Vec3 pos, Runnable remove) {
+    private static @Nullable Found readDeath(ServerLevel level, String key, CompoundTag death, Vec3 pos, Runnable remove) {
         UUID owner = death.hasUUID("PlayerUuid") ? death.getUUID("PlayerUuid") : Util.NIL_UUID;
         if (owner.equals(Util.NIL_UUID)) {
             return null;
@@ -175,7 +180,7 @@ public final class OtherBodies {
             return null;
         }
         String name = death.getString("PlayerName");
-        return new Found(new Body(owner, name, Component.translatable("death.attack.generic", name), pos, items), death.getLong("Timestamp"), remove);
+        return new Found(new Body(id(key), owner, name, Component.translatable("death.attack.generic", name), pos, items), death.getLong("Timestamp"), remove);
     }
 
     private static void slots(CompoundTag death, String key, RegistryOps<Tag> ops, IntFunction<SlotAddress> origin, List<Item> out) {

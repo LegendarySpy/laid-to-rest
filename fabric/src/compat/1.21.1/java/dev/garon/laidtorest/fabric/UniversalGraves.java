@@ -54,7 +54,7 @@ final class UniversalGraves {
             return;
         }
         GameProfile profile = grave.getProfile();
-        OtherBodies.replace(level, new OtherBodies.Body(profile.getId(), profile.getName(), grave.getDeathCause(), Vec3.atBottomCenterOf(pos), items), () -> {
+        OtherBodies.replace(level, new OtherBodies.Body(OtherBodies.id("graves:" + grave.getId()), profile.getId(), profile.getName(), grave.getDeathCause(), Vec3.atBottomCenterOf(pos), items), () -> {
             grave.asInventory().clearContent();
             // Naming the owner as the breaker skips the "your grave was broken" message.
             grave.destroyGrave(level.getServer(), level.getServer().getPlayerList().getPlayer(profile.getId()));
