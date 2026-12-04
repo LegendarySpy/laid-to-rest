@@ -218,7 +218,7 @@ public final class DeathCapture {
                 CorpseEntity.spawn(level, existing);
                 store.markDirty(existing);
             }
-            return true;
+            return store.markAdopted(body.id());
         }
         if (store.isAdopted(body.id())) {
             return true;
@@ -234,11 +234,7 @@ public final class DeathCapture {
             SceneCause.GENERIC, level.getRandom().nextFloat() * 360f - 180f, seed, 0,
             BodyPose.forDeath(SceneCause.GENERIC, false, placement != null && placement.tight(), seed)
         );
-        boolean placed = place(store, level, record, placement, body.items());
-        if (placed) {
-            store.markAdopted(body.id());
-        }
-        return placed;
+        return place(store, level, record, placement, body.items()) && store.markAdopted(body.id());
     }
 
     private static boolean place(CorpseStore store, ServerLevel level, CorpseRecord record, Placement.@Nullable Result placement,

@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -124,14 +125,19 @@ public final class CorpseStore {
         return adopted.contains(foreignId);
     }
 
-    public void markAdopted(UUID foreignId) {
-        if (adopted.add(foreignId)) {
-            try {
-                Files.createDirectories(adoptedFile.getParent());
-                Files.writeString(adoptedFile, foreignId + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-            } catch (IOException e) {
-                LaidToRest.LOG.warn("Could not record adopted body {}", foreignId, e);
-            }
+    /** Returns false if the marker could not be written, so the caller leaves the foreign body for a later retry. */
+    public boolean markAdopted(UUID foreignId) {
+        if (adopted.contains(foreignId)) {
+            return true;
+        }
+        try {
+            Files.createDirectories(adoptedFile.getParent());
+            Files.writeString(adoptedFile, foreignId + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            adopted.add(foreignId);
+            return true;
+        } catch (IOException e) {
+            LaidToRest.LOG.warn("Could not record adopted body {}", foreignId, e);
+            return false;
         }
     }
 
@@ -244,12 +250,19 @@ public final class CorpseStore {
     private void loadAll() {
         try {
             if (Files.isRegularFile(adoptedFile)) {
+                boolean damaged = false;
                 for (String line : Files.readAllLines(adoptedFile)) {
+                    if (line.isBlank()) {
+                        continue;
+                    }
                     try {
                         adopted.add(UUID.fromString(line.trim()));
-                    } catch (IllegalArgumentException ignored) {
-                        // skip a line cut short by a crash
+                    } catch (IllegalArgumentException e) {
+                        damaged = true;
                     }
+                }
+                if (damaged) {
+                    Files.writeString(adoptedFile, adopted.stream().map(UUID::toString).collect(Collectors.joining("\n", "", "\n")));
                 }
             }
         } catch (IOException e) {
