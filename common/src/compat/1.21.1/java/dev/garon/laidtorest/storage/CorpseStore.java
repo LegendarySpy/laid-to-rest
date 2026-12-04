@@ -250,7 +250,7 @@ public final class CorpseStore {
     private void loadAll() {
         try {
             if (Files.isRegularFile(adoptedFile)) {
-                boolean damaged = false;
+                boolean damaged = !Files.readString(adoptedFile).isEmpty() && !Files.readString(adoptedFile).endsWith("\n");
                 for (String line : Files.readAllLines(adoptedFile)) {
                     if (line.isBlank()) {
                         continue;
@@ -262,7 +262,9 @@ public final class CorpseStore {
                     }
                 }
                 if (damaged) {
-                    Files.writeString(adoptedFile, adopted.stream().map(UUID::toString).collect(Collectors.joining("\n", "", "\n")));
+                    Path tmp = Files.createTempFile(adoptedFile.getParent(), "adopted", ".tmp");
+                    Files.writeString(tmp, adopted.stream().map(UUID::toString).collect(Collectors.joining("\n", "", "\n")));
+                    Files.move(tmp, adoptedFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
                 }
             }
         } catch (IOException e) {

@@ -236,7 +236,22 @@ public final class DeathCapture {
             SceneCause.GENERIC, level.getRandom().nextFloat() * 360f - 180f, seed, 0,
             BodyPose.forDeath(SceneCause.GENERIC, false, placement != null && placement.tight(), seed)
         );
-        return place(store, level, record, placement, body.items()) && store.markAdopted(body.id());
+        if (!place(store, level, record, placement, body.items())) {
+            return false;
+        }
+        if (store.markAdopted(body.id())) {
+            return true;
+        }
+        // Without the marker the foreign body stays, so ours must not hold the same items.
+        UUID projection = store.projection(record.id);
+        if (projection != null && level.getEntity(projection) instanceof CorpseEntity projected) {
+            projected.discard();
+        }
+        record.deleteContents();
+        record.lifecycle = CorpseRecord.Lifecycle.RECOVERED;
+        store.commit(record);
+        store.complete(record);
+        return false;
     }
 
     private static boolean place(CorpseStore store, ServerLevel level, CorpseRecord record, Placement.@Nullable Result placement,
