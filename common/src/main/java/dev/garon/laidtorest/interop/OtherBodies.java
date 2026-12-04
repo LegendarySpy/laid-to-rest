@@ -24,7 +24,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.Util;
 import net.minecraft.world.Clearable;
-import net.minecraft.world.Containers;
 import net.minecraft.world.ItemStackWithSlot;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -111,25 +110,17 @@ public final class OtherBodies {
         }
         for (Found f : found) {
             if (f.body.owner().equals(player.getUUID()) && f.timestamp >= sinceMillis) {
-                f.remove.run();
-                if (!f.body.items().isEmpty() && !keep.test(f.body.items())) {
-                    drop(level, f.body);
+                if (f.body.items().isEmpty() || keep.test(f.body.items())) {
+                    f.remove.run();
                 }
             }
         }
     }
 
-    /** Removes a foreign body first so ours can take its place; its items fall to the ground if they can't be kept. */
+    /** Removes a foreign body once ours has taken its place; it stays untouched if ours can't be made. */
     public static void replace(ServerLevel level, Body body, Runnable remove) {
-        remove.run();
-        if (!DeathCapture.adopt(level, body)) {
-            drop(level, body);
-        }
-    }
-
-    private static void drop(ServerLevel level, Body body) {
-        for (Item item : body.items()) {
-            Containers.dropItemStack(level, body.pos().x, body.pos().y, body.pos().z, item.stack());
+        if (DeathCapture.adopt(level, body)) {
+            remove.run();
         }
     }
 

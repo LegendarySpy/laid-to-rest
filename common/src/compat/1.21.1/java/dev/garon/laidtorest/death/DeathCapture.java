@@ -209,7 +209,7 @@ public final class DeathCapture {
             return false;
         }
         long seed = level.getRandom().nextLong();
-        Placement.Result placement = Placement.find(level, body.pos(), null);
+        Placement.Result placement = Placement.find(level, new Vec3(body.pos().x, Math.max(body.pos().y, level.getMinBuildHeight() + 1), body.pos().z), null);
         ServerPlayer online = level.getServer().getPlayerList().getPlayer(body.owner());
         CorpseRecord record = new CorpseRecord(
             UUID.randomUUID(), body.owner(), body.ownerName(), new ResolvableProfile(online != null ? online.getGameProfile() : new GameProfile(body.owner(), body.ownerName())),
