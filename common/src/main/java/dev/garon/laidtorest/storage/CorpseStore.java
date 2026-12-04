@@ -6,6 +6,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -33,6 +35,8 @@ public final class CorpseStore {
     private final MinecraftServer server;
     private final Path corpseDir;
     private final Path quarantineDir;
+    private final Path adoptedFile;
+    private final Set<UUID> adopted = new HashSet<>();
     private final Map<UUID, CorpseRecord> records = new HashMap<>();
     private final Map<UUID, UUID> projections = new HashMap<>();
     private final Set<UUID> dirty = new HashSet<>();
@@ -44,6 +48,7 @@ public final class CorpseStore {
         Path root = server.getWorldPath(new LevelResource(LaidToRest.MOD_ID));
         this.corpseDir = root.resolve("corpses");
         this.quarantineDir = root.resolve("quarantine");
+        this.adoptedFile = root.resolve("adopted.txt");
     }
 
     public static void open(MinecraftServer server) {
@@ -107,11 +112,33 @@ public final class CorpseStore {
     }
 
     /** Writes a custody change now. A failed write is logged; the in-memory record remains authoritative. */
-    public void commit(CorpseRecord record) {
+    public boolean commit(CorpseRecord record) {
         record.revision++;
         dirty.remove(record.id);
-        write(record);
+        boolean written = write(record);
         notifyChanged(record);
+        return written;
+    }
+
+    /** Whether a body from another corpse mod was already taken in, even if its record has since been recovered and deleted. */
+    public boolean isAdopted(UUID foreignId) {
+        return adopted.contains(foreignId);
+    }
+
+    /** Returns false if the marker could not be written, so the caller leaves the foreign body for a later retry. */
+    public boolean markAdopted(UUID foreignId) {
+        if (adopted.contains(foreignId)) {
+            return true;
+        }
+        try {
+            Files.createDirectories(adoptedFile.getParent());
+            Files.writeString(adoptedFile, foreignId + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            adopted.add(foreignId);
+            return true;
+        } catch (IOException e) {
+            LaidToRest.LOG.warn("Could not record adopted body {}", foreignId, e);
+            return false;
+        }
     }
 
     /** Marks non-custody state (position, age, environment) to be written with the next batch. */
@@ -221,6 +248,28 @@ public final class CorpseStore {
     }
 
     private void loadAll() {
+        try {
+            if (Files.isRegularFile(adoptedFile)) {
+                boolean damaged = !Files.readString(adoptedFile).isEmpty() && !Files.readString(adoptedFile).endsWith("\n");
+                for (String line : Files.readAllLines(adoptedFile)) {
+                    if (line.isBlank()) {
+                        continue;
+                    }
+                    try {
+                        adopted.add(UUID.fromString(line.trim()));
+                    } catch (IllegalArgumentException e) {
+                        damaged = true;
+                    }
+                }
+                if (damaged) {
+                    Path tmp = Files.createTempFile(adoptedFile.getParent(), "adopted", ".tmp");
+                    Files.writeString(tmp, adopted.stream().map(UUID::toString).collect(Collectors.joining("\n", "", "\n")));
+                    Files.move(tmp, adoptedFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                }
+            }
+        } catch (IOException e) {
+            LaidToRest.LOG.warn("Could not read adopted bodies from {}", adoptedFile, e);
+        }
         if (Files.isDirectory(corpseDir)) {
             try (DirectoryStream<Path> files = Files.newDirectoryStream(corpseDir, "*.dat")) {
                 for (Path f : files) {

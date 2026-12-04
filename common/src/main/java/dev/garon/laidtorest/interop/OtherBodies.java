@@ -188,7 +188,7 @@ public final class OtherBodies {
             return null;
         }
         String name = death.getStringOr("PlayerName", "");
-        return new Found(new Body(id(key), owner, name, Component.translatable("death.attack.generic", name), pos, items), death.getLongOr("Timestamp", 0L), remove);
+        return new Found(new Body(id(key + ":" + owner + ":" + death.getLongOr("Timestamp", 0L)), owner, name, Component.translatable("death.attack.generic", name), pos, items), death.getLongOr("Timestamp", 0L), remove);
     }
 
     private static void slots(CompoundTag death, String key, RegistryOps<Tag> ops, IntFunction<SlotAddress> origin, List<Item> out) {
