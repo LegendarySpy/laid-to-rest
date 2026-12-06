@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.1
+
+- Corpse bodies become Laid to Rest bodies even after Corpse is removed.
+- Items from another corpse mod's body are kept when they carry data from a mod that was removed.
+- Take all puts curios from a Corpse body back into their curio slots when Corpse Curios Compat was installed.
+- The mod icon shows in NeoForge's mod list and in launchers like Prism.
+- Bodies show their owner's name, and bodies taken over while their owner was offline get the owner's skin.
+- On Minecraft 1.21.1, bodies are full size instead of child-sized.
+- The Take all button shows a down arrow instead of a chest.
+
 ## 1.1.0
 
 - Added support for Minecraft 1.21.1, 26.1 and 26.2, on Fabric and NeoForge.
