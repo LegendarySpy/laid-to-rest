@@ -22,6 +22,8 @@ public class CorpseBodyModel extends HumanoidModel<LivingEntity> {
 
     public CorpseBodyModel(ModelPart root) {
         super(root, RenderType::entityTranslucent);
+        // Models start as babies in 1.21.1; vanilla renderers reset this per entity, ours never does.
+        this.young = false;
         this.rightPants = root.hasChild("right_pants") ? root.getChild("right_pants") : null;
         this.leftPants = root.hasChild("left_pants") ? root.getChild("left_pants") : null;
         addOverlay(root, "jacket", body);

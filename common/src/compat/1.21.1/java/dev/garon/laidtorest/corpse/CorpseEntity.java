@@ -1,5 +1,6 @@
 package dev.garon.laidtorest.corpse;
 
+import com.mojang.authlib.properties.PropertyMap;
 import dev.garon.laidtorest.LaidToRest;
 import dev.garon.laidtorest.inventory.CustodyEntry;
 import dev.garon.laidtorest.inventory.RecoveryResult;
@@ -130,6 +131,25 @@ public class CorpseEntity extends Entity {
             setPos(getX() + (lerpX - getX()) / lerpSteps, getY() + (lerpY - getY()) / lerpSteps, getZ() + (lerpZ - getZ()) / lerpSteps);
             lerpSteps--;
         }
+    }
+
+    /** Bodies taken over from another corpse mod while their owner was offline were saved without the skin. */
+    private void fetchSkin(ServerLevel level, CorpseRecord record) {
+        new ResolvableProfile(Optional.empty(), Optional.of(record.owner), new PropertyMap()).resolve().thenAcceptAsync(profile -> {
+            if (!profile.properties().isEmpty() && record.profile.properties().isEmpty()) {
+                record.profile = profile;
+                CorpseStore.get(level.getServer()).markDirty(record);
+                if (!isRemoved()) {
+                    syncFromRecord(record);
+                }
+            }
+        }, level.getServer());
+    }
+
+    @Override
+    protected Component getTypeName() {
+        String owner = ownerName();
+        return owner.isEmpty() ? super.getTypeName() : Component.translatable("laidtorest.menu.title", owner);
     }
 
     public static AABB boxAt(Vec3 pos) {
@@ -339,6 +359,9 @@ public class CorpseEntity extends Entity {
             bound = true;
             record.bodyAvailable = true;
             syncFromRecord(record);
+            if (record.profile.properties().isEmpty()) {
+                fetchSkin(level, record);
+            }
         }
         record.loadedAgeTicks++;
         if (record.loadedAgeTicks % 200 == 0) {

@@ -99,7 +99,7 @@ Install it on both the server and every client.
 - **keepInventory** is respected: if the game rule keeps your items, no body is created.
 - **Totems** work as normal; a death you survive doesn't leave a body.
 - **Items from other mods** that drop on death go into the body too. Accessory items go back to their original slots too, if the slot is empty and still accepts them: Curios on NeoForge, Trinkets Updated on Fabric 26.x, and the original Trinkets on Fabric 1.21.1. Anything else comes back into your inventory.
-- **Other corpse or grave mods:** with the mods below installed, new deaths leave a Laid to Rest body instead, and their existing bodies and graves become Laid to Rest bodies with the same owner and items as their chunks load. Keep the other mod installed until every place with one of its bodies has been loaded once. Set `replaceOtherCorpseMods=false` to leave them alone. Other mods that capture death drops still conflict.
+- **Other corpse or grave mods:** with the mods below installed, new deaths leave a Laid to Rest body instead, and their existing bodies and graves become Laid to Rest bodies with the same owner and items as their chunks load. Corpse bodies are taken over even after Corpse is removed. Keep GraveStone or Universal Graves installed until every place with one of their graves has been loaded once. Set `replaceOtherCorpseMods=false` to leave them alone. Other mods that capture death drops still conflict.
 
   | Mod | Loader | Minecraft |
   |---|---|---|

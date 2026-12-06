@@ -44,7 +44,7 @@ public final class CorpseRecord {
     public final UUID id;
     public final UUID owner;
     public final String ownerName;
-    public final ResolvableProfile profile;
+    public ResolvableProfile profile;
     public final ResourceKey<Level> deathDimension;
     public final Vec3 deathPos;
     public final long deathGameTime;
