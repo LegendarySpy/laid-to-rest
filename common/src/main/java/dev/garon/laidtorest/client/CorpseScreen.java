@@ -18,8 +18,6 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
 /** Vanilla-styled recovery screen: owner header, worn strip with Take all, inventory grid. */
@@ -58,7 +56,7 @@ public class CorpseScreen extends AbstractContainerScreen<CorpseMenu> {
     protected void init() {
         super.init();
         take = addRenderableWidget(new IconButton(leftPos + BUTTON_X, topPos + CorpseMenu.STRIP_Y - 1, 22, 18,
-            new ItemStack(Items.CHEST), Component.translatable("laidtorest.menu.take"),
+            Component.translatable("laidtorest.menu.take"),
             Component.translatable("laidtorest.menu.take.tooltip").withStyle(ChatFormatting.GRAY), b -> click(CorpseMenu.BUTTON_TAKE_ALL)));
         prev = addRenderableWidget(Button.builder(Component.literal("<"), b -> click(CorpseMenu.BUTTON_PREV))
             .bounds(leftPos + 126, topPos + HEADER_Y + 6, 12, 12)
