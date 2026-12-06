@@ -227,6 +227,12 @@ public class CorpseEntity extends CorpseEntityBase {
         return entityData.get(DATA_OWNER_NAME);
     }
 
+    @Override
+    protected Component getTypeName() {
+        String owner = ownerName();
+        return owner.isEmpty() ? super.getTypeName() : Component.translatable("laidtorest.menu.title", owner);
+    }
+
     public Component deathMessage() {
         return entityData.get(DATA_DEATH_MESSAGE);
     }
