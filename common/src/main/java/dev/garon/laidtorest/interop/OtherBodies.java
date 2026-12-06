@@ -3,11 +3,11 @@ package dev.garon.laidtorest.interop;
 import dev.garon.laidtorest.LaidToRest;
 import dev.garon.laidtorest.death.DeathCapture;
 import dev.garon.laidtorest.inventory.SlotAddress;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
@@ -28,9 +28,11 @@ import net.minecraft.world.ItemStackWithSlot;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -40,8 +42,10 @@ public final class OtherBodies {
     // Corpse and GraveStone (both by henkelmax) save the same corelib "Death" compound.
     private static final Identifier CORPSE = Identifier.fromNamespaceAndPath("corpse", "corpse");
     private static final Identifier GRAVESTONE = Identifier.fromNamespaceAndPath("gravestone", "gravestone");
+    private static final String CURIO_SLOT = "corpsecurioscompat:curio_slot_data";
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
-    private static final Queue<Runnable> LATER = new ArrayDeque<>();
+    // Saved entities can be read off the server thread.
+    private static final Queue<Runnable> LATER = new ConcurrentLinkedQueue<>();
 
     public record Item(SlotAddress origin, ItemStack stack) {
     }
@@ -78,6 +82,22 @@ public final class OtherBodies {
                 if (loaded != null) {
                     adopt(level, read(level, loaded));
                 }
+            });
+        }
+    }
+
+    /** A saved Corpse body with Corpse removed: Minecraft skips it right after this, so its items are only readable now. */
+    public static void onSavedEntity(Level level, ValueInput input) {
+        if (level instanceof ServerLevel server && LaidToRest.config().replaceOtherCorpseMods() && CORPSE.toString().equals(input.getStringOr("id", ""))
+            && !BuiltInRegistries.ENTITY_TYPE.containsKey(CORPSE)) {
+            input.read("UUID", UUIDUtil.CODEC).ifPresent(uuid -> {
+                Found found = readDeath(server, "corpse:" + uuid, input.read("Death", CompoundTag.CODEC).orElseGet(CompoundTag::new),
+                    input.read("Pos", Vec3.CODEC).orElse(Vec3.ZERO), () -> { }, true);
+                later(() -> {
+                    if (found != null && !found.body.items().isEmpty() && !DeathCapture.adopt(server, found.body, false)) {
+                        LaidToRest.LOG.error("Could not keep the Corpse body of {} at {}; its items are lost", found.body.ownerName(), BlockPos.containing(found.body.pos()));
+                    }
+                });
             });
         }
     }
@@ -119,7 +139,7 @@ public final class OtherBodies {
 
     /** Removes a foreign body once ours has taken its place; it stays untouched if ours can't be made. */
     public static void replace(ServerLevel level, Body body, Runnable remove) {
-        if (DeathCapture.adopt(level, body)) {
+        if (DeathCapture.adopt(level, body, true)) {
             remove.run();
         }
     }
@@ -155,7 +175,7 @@ public final class OtherBodies {
             entity.saveWithoutId(out);
             // setRemoved skips Corpse's remove(), which would drop the items again.
             return readDeath(level, "corpse:" + entity.getUUID(), out.buildResult().getCompoundOrEmpty("Death"), entity.position(),
-                () -> entity.setRemoved(Entity.RemovalReason.DISCARDED));
+                () -> entity.setRemoved(Entity.RemovalReason.DISCARDED), false);
         }
     }
 
@@ -166,10 +186,11 @@ public final class OtherBodies {
                 clearable.clearContent();
             }
             level.removeBlock(pos, false);
-        });
+        }, false);
     }
 
-    private static @Nullable Found readDeath(ServerLevel level, String key, CompoundTag death, Vec3 pos, Runnable remove) {
+    /** {@code skipUnreadable} only when the foreign body is already gone, since any item left out is lost. */
+    private static @Nullable Found readDeath(ServerLevel level, String key, CompoundTag death, Vec3 pos, Runnable remove, boolean skipUnreadable) {
         UUID owner = death.read("PlayerUuid", UUIDUtil.CODEC).orElse(Util.NIL_UUID);
         if (owner.equals(Util.NIL_UUID)) {
             return null;
@@ -177,12 +198,10 @@ public final class OtherBodies {
         RegistryOps<Tag> ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
         List<Item> items = new ArrayList<>();
         try {
-            slots(death, "MainInventory", ops, SlotAddress::inventory, items);
-            slots(death, "ArmorInventory", ops, i -> i < ARMOR.length ? SlotAddress.equipment(ARMOR[i]) : SlotAddress.UNKNOWN, items);
-            slots(death, "OffHandInventory", ops, i -> SlotAddress.equipment(EquipmentSlot.OFFHAND), items);
-            for (Tag item : death.getListOrEmpty("Items")) {
-                items.add(new Item(SlotAddress.UNKNOWN, ItemStack.CODEC.parse(ops, item).getOrThrow()));
-            }
+            slots(death, "MainInventory", ops, SlotAddress::inventory, items, skipUnreadable);
+            slots(death, "ArmorInventory", ops, i -> i < ARMOR.length ? SlotAddress.equipment(ARMOR[i]) : SlotAddress.UNKNOWN, items, skipUnreadable);
+            slots(death, "OffHandInventory", ops, i -> SlotAddress.equipment(EquipmentSlot.OFFHAND), items, skipUnreadable);
+            slots(death, "Items", ops, i -> SlotAddress.UNKNOWN, items, skipUnreadable);
         } catch (IllegalStateException e) {
             LaidToRest.LOG.warn("Leaving a body from another corpse mod at {} with items that can't be read", BlockPos.containing(pos), e);
             return null;
@@ -191,10 +210,36 @@ public final class OtherBodies {
         return new Found(new Body(id(key + ":" + owner + ":" + death.getLongOr("Timestamp", 0L)), owner, name, Component.translatable("death.attack.generic", name), pos, items), death.getLongOr("Timestamp", 0L), remove);
     }
 
-    private static void slots(CompoundTag death, String key, RegistryOps<Tag> ops, IntFunction<SlotAddress> origin, List<Item> out) {
+    private static void slots(CompoundTag death, String key, RegistryOps<Tag> ops, IntFunction<SlotAddress> origin, List<Item> out, boolean skipUnreadable) {
         for (Tag tag : death.getListOrEmpty(key)) {
-            ItemStackWithSlot item = ItemStackWithSlot.CODEC.parse(ops, tag).getOrThrow();
-            out.add(new Item(origin.apply(item.slot()), item.stack()));
+            if (tag instanceof CompoundTag item) {
+                SlotAddress curio = curioSlot(item);
+                ItemStackWithSlot.CODEC.parse(ops, withoutRemovedComponents(item)).ifSuccess(parsed -> out.add(new Item(curio != null ? curio : origin.apply(parsed.slot()), parsed.stack()))).ifError(error -> {
+                    if (!skipUnreadable) {
+                        throw new IllegalStateException(error.message());
+                    }
+                    LaidToRest.LOG.warn("Dropping an item from another corpse mod that can't be read: {} ({})", item.getStringOr("id", ""), error.message());
+                });
+            }
         }
+    }
+
+    /** The curio slot Corpse Curios Compat saved on an item worn there. */
+    private static @Nullable SlotAddress curioSlot(CompoundTag item) {
+        CompoundTag slot = item.getCompoundOrEmpty("components").getCompoundOrEmpty(CURIO_SLOT);
+        return slot.contains("slotType") ? new SlotAddress("curios", slot.getStringOr("slotType", ""), slot.getIntOr("slotIndex", 0), slot.getBooleanOr("isCosmetic", false)) : null;
+    }
+
+    /** Drops data left by mods that are no longer installed, which would otherwise make the whole item unreadable. */
+    private static CompoundTag withoutRemovedComponents(CompoundTag item) {
+        CompoundTag copy = item.copy();
+        CompoundTag components = copy.getCompoundOrEmpty("components");
+        for (String key : List.copyOf(components.keySet())) {
+            Identifier id = Identifier.tryParse(key.startsWith("!") ? key.substring(1) : key);
+            if (id == null || !BuiltInRegistries.DATA_COMPONENT_TYPE.containsKey(id)) {
+                components.remove(key);
+            }
+        }
+        return copy;
     }
 }

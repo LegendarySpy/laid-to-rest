@@ -205,8 +205,8 @@ public final class DeathCapture {
         return true;
     }
 
-    /** Gives a body left by another corpse mod, outside of any death, a place among ours. */
-    public static boolean adopt(ServerLevel level, OtherBodies.Body body) {
+    /** Gives a body left by another corpse mod, outside of any death, a place among ours; {@code foreignStays} if its own copy is still in the world. */
+    public static boolean adopt(ServerLevel level, OtherBodies.Body body, boolean foreignStays) {
         CorpseStore store = CorpseStore.getIfOpen(level.getServer());
         if (store == null) {
             return false;
@@ -237,7 +237,7 @@ public final class DeathCapture {
         if (!place(store, level, record, placement, body.items())) {
             return false;
         }
-        if (store.markAdopted(body.id())) {
+        if (store.markAdopted(body.id()) || !foreignStays) {
             return true;
         }
         // Without the marker the foreign body stays, so ours must not hold the same items.
