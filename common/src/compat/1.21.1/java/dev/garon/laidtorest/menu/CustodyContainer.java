@@ -25,8 +25,8 @@ public final class CustodyContainer implements Container {
     private final CorpseRecord record;
     private final ServerPlayer viewer;
     private final int[] slotToEntry = new int[SIZE];
-    private final List<CustodyEntry> overflow = new ArrayList<>();
     private int page;
+    private int pageCount = 1;
 
     public CustodyContainer(CorpseRecord record, ServerPlayer viewer) {
         this.record = record;
@@ -43,7 +43,7 @@ public final class CustodyContainer implements Container {
     }
 
     public int pageCount() {
-        return 1 + (overflow.size() + GRID - 1) / GRID;
+        return pageCount;
     }
 
     public void setPage(int newPage) {
@@ -51,28 +51,44 @@ public final class CustodyContainer implements Container {
         relayout();
     }
 
-    /** Page 0 mirrors the player's inventory; entries without a vanilla slot continue on later pages. */
     private void relayout() {
-        Arrays.fill(slotToEntry, -1);
-        overflow.clear();
-        List<CustodyEntry> page0 = new ArrayList<>();
-        for (CustodyEntry e : record.entries()) {
-            int slot = homeSlot(e.origin());
-            if (slot >= 0 && slotToEntry[slot] == -1) {
-                slotToEntry[slot] = e.id();
-                page0.add(e);
+        List<CustodyEntry> entries = record.entries();
+        List<SlotAddress> origins = entries.stream().map(CustodyEntry::origin).toList();
+        pageCount = arrange(origins, page, slotToEntry);
+        if (page >= pageCount) {
+            page = pageCount - 1;
+            arrange(origins, page, slotToEntry);
+        }
+        for (int i = 0; i < SIZE; i++) {
+            if (slotToEntry[i] >= 0) {
+                slotToEntry[i] = entries.get(slotToEntry[i]).id();
+            }
+        }
+    }
+
+    /**
+     * Fills {@code out} with indexes into {@code origins} shown on {@code page}, or -1, and returns the page count.
+     * Page 0 mirrors the player's inventory; stacks without a vanilla slot continue on later pages.
+     */
+    public static int arrange(List<SlotAddress> origins, int page, int[] out) {
+        Arrays.fill(out, -1);
+        List<Integer> overflow = new ArrayList<>();
+        for (int i = 0; i < origins.size(); i++) {
+            int slot = homeSlot(origins.get(i));
+            if (slot >= 0 && out[slot] == -1) {
+                out[slot] = i;
             } else {
-                overflow.add(e);
+                overflow.add(i);
             }
         }
         if (page > 0) {
-            Arrays.fill(slotToEntry, -1);
+            Arrays.fill(out, -1);
             int start = (page - 1) * GRID;
             for (int i = 0; i < GRID && start + i < overflow.size(); i++) {
-                slotToEntry[STRIP.length + i] = overflow.get(start + i).id();
+                out[STRIP.length + i] = overflow.get(start + i);
             }
         }
-        page = Math.min(page, pageCount() - 1);
+        return 1 + (overflow.size() + GRID - 1) / GRID;
     }
 
     private static int homeSlot(SlotAddress origin) {

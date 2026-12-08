@@ -47,6 +47,7 @@ import net.minecraft.world.item.component.DyedItemColor;
 /** Draws the posed body with its death scene, decals and props, or an arm above a shallow burial. */
 public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.HEAD};
+    private static final int DECAYED = 0xFFA9B39C;
     private static final ResourceLocation SKELETON = ResourceLocation.withDefaultNamespace("textures/entity/skeleton/skeleton.png");
     private static final ResourceLocation ARROW = ResourceLocation.withDefaultNamespace("textures/entity/projectiles/arrow.png");
     private static final ResourceLocation TRIDENT_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/trident.png");
@@ -115,6 +116,7 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         state.deathAge = Math.max(0, now - entity.deathGameTime());
         state.environmentAge = Math.max(0, now - entity.environmentSince());
         state.skeleton = entity.hasFlag(CorpseEntity.FLAG_SKELETON);
+        state.decay = entity.decay();
         state.marker = entity.hasFlag(CorpseEntity.FLAG_MARKER);
         state.faceDown = state.pose == BodyPose.IMPACT || state.pose == BodyPose.FLOAT && state.cause == SceneCause.DROWNING;
         state.projectiles = Math.min(entity.projectileCount(), MAX_ARROWS);
@@ -219,6 +221,10 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         if (state.marker) {
             submitMarker(state, skin, poseStack, buffers);
         } else {
+            poseStack.pushPose();
+            if (state.decay > CorpseEntity.DECAY_SINK) {
+                poseStack.translate(0.0, -0.4 * (state.decay - CorpseEntity.DECAY_SINK) / (1 - CorpseEntity.DECAY_SINK), 0.0);
+            }
             if (state.scenes && state.environment == BodyEnvironment.GROUND) {
                 submitDecal(state, poseStack, buffers);
             }
@@ -230,6 +236,7 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
                     submitTrident(state, poseStack, buffers);
                 }
             }
+            poseStack.popPose();
         }
         super.render(entity, entityYaw, partialTicks, poseStack, buffers, light);
     }
@@ -256,7 +263,8 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         }
         model.pose(state);
         model.setAllVisible(true);
-        model.renderToBuffer(poseStack, buffers.getBuffer(model.renderType(texture)), state.lightCoords, OverlayTexture.NO_OVERLAY);
+        int tint = state.skeleton ? -1 : FastColor.ARGB32.lerp(Math.min(1f, state.decay / CorpseEntity.DECAY_BONES), -1, DECAYED);
+        model.renderToBuffer(poseStack, buffers.getBuffer(model.renderType(texture)), state.lightCoords, OverlayTexture.NO_OVERLAY, tint);
         for (EquipmentSlot slot : ARMOR) {
             if (slot == EquipmentSlot.HEAD && state.rolledHelmet) {
                 continue;

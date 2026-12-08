@@ -115,7 +115,7 @@ public final class CorpseMenu extends AbstractContainerMenu {
         }
     }
 
-    private static final ResourceLocation[] STRIP_ICONS = {
+    static final ResourceLocation[] STRIP_ICONS = {
         InventoryMenu.EMPTY_ARMOR_SLOT_HELMET, InventoryMenu.EMPTY_ARMOR_SLOT_CHESTPLATE, InventoryMenu.EMPTY_ARMOR_SLOT_LEGGINGS,
         InventoryMenu.EMPTY_ARMOR_SLOT_BOOTS, InventoryMenu.EMPTY_ARMOR_SLOT_SHIELD
     };

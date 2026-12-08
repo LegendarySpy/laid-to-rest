@@ -5,7 +5,7 @@
 
 <p align="center">
   <b>Your body stays where you fell, tells how you died, and keeps your things safe until you come back.</b><br>
-  Minecraft 1.21.1, 26.1, 26.2, 26.3 · Fabric and NeoForge
+  Minecraft 1.21.1, 26.1, 26.2, 26.3, 26.4 · Fabric, and NeoForge through 26.3
 </p>
 
 <p align="center">
@@ -21,7 +21,8 @@ When you die, your items don't scatter on the ground and despawn. They stay with
 - **A death you can read.** Each cause of death has its own scene, painted onto your actual skin and armor at the pixel level, so it still looks like you. See the gallery below.
 - **Bodies that behave.** They rest on slabs and stairs, float in water and lava without drifting away, and can be buried by falling sand or gravel. A shallow burial leaves an arm reaching out of the pile, and you can recover from it directly.
 - **A clean recovery screen.** It's laid out like your own inventory, with your worn gear on top and the hotbar at the bottom. You can only take items out, never put them in.
-- **A full lifecycle.** After an hour of loaded time, a body you haven't come back for turns to a skeleton, still wearing your armor. Punch an emptied body a few times to clear it away, or let it fade on its own.
+- **A full lifecycle.** After an hour of loaded time, a body you haven't come back for turns to a skeleton, still wearing your armor. Once emptied, a body decays, turns to bones, sinks into the ground and crumbles away. Punch it a few times to clear it sooner.
+- **Death history.** `/laidtorest history` lists your recent deaths: how you died, where, and what you had, with anything already taken shown faded. The chat line on death opens it too.
 - **Owner-only by default.** Only you and server operators can loot your body. Servers can switch this to team or public access.
 
 ## Death scenes
@@ -45,7 +46,7 @@ Also: fire, starvation, cactus and berry bushes, anvils and falling blocks, stal
 | *Take all* button | Same as Shift + right-click, from inside the screen |
 | Shift-click a stack | Takes just that stack |
 | Punch an empty body (3 hits) | Clears it away |
-| `/laidtorest bodies` | Lists your unrecovered bodies with their coordinates |
+| `/laidtorest history` | Shows your recent deaths and what you had |
 
 ## Commands
 
@@ -53,6 +54,7 @@ Operators (permission level 2 or higher) get a few extra commands for running a 
 
 | Command | Description |
 |---|---|
+| `/laidtorest history <player>` | Shows another player's recent deaths |
 | `/laidtorest list [owner]` | Lists every unrecovered body, optionally filtered by owner |
 | `/laidtorest inspect <id>` | Shows a body's contents, state and origin slots |
 | `/laidtorest tp <id>` | Teleports you to a body |
@@ -71,7 +73,7 @@ Both files are created in your `config` folder on first launch.
 |---|---|---|
 | `access` | `OWNER` | Who can loot a body: `OWNER`, `TEAM` (the owner's scoreboard team), or `PUBLIC` |
 | `operatorAccess` | `true` | Operators can always open bodies |
-| `emptyBodySeconds` | `300` | Seconds of loaded time an emptied body stays before fading |
+| `emptyBodySeconds` | `300` | Seconds of loaded time an emptied body takes to decay and crumble away |
 | `skeletonAfterMinutes` | `60` | Minutes of loaded time before a body becomes a skeleton (`0` disables) |
 | `burialMarkerAccess` | `true` | Allow recovering a shallow-buried body through its marker |
 | `reach` | `4.5` | How close you have to be to use a body, in blocks |
@@ -89,7 +91,7 @@ Both files are created in your `config` folder on first launch.
 
 | Loader | Requires |
 |---|---|
-| Fabric | Minecraft 1.21.1, 26.1, 26.2 or 26.3, Fabric Loader 0.20.1+, Fabric API |
+| Fabric | Minecraft 1.21.1, 26.1, 26.2, 26.3 or 26.4, Fabric Loader 0.20.1+, Fabric API |
 | NeoForge | Minecraft 1.21.1, 26.1.2, 26.2 or 26.3, with the matching NeoForge release |
 
 Install it on both the server and every client.
@@ -105,7 +107,7 @@ Install it on both the server and every client.
   |---|---|---|
   | [Corpse](https://modrinth.com/mod/corpse) | NeoForge | 1.21.1, 26.1, 26.2, 26.3 |
   | [GraveStone](https://modrinth.com/mod/gravestone-mod) | NeoForge | 1.21.1, 26.1, 26.2, 26.3 |
-  | [Universal Graves](https://modrinth.com/mod/universal-graves) | Fabric | 1.21.1, 26.1, 26.2, 26.3 |
+  | [Universal Graves](https://modrinth.com/mod/universal-graves) | Fabric | 1.21.1, 26.1, 26.2, 26.3, 26.4 |
 - **Resource packs** that change armor or skin layouts fall back to plain textures if a scene can't be painted onto them.
 - **Saves:** bodies are stored per world in `<world>/laidtorest/`, one small file each, with a backup copy kept on every write.
 
@@ -117,7 +119,7 @@ Requires Java 25 (Java 21 for 1.21.1).
 ./gradlew build
 ```
 
-The Fabric and NeoForge jars are written to `fabric/build/libs` and `neoforge/build/libs`. Pass `-Pmc=1.21.1`, `-Pmc=26.1`, `-Pmc=26.2` or `-Pmc=26.3` (the default) to build for another Minecraft version. To run a development client, use `./gradlew :fabric:runClient` or `./gradlew :neoforge:runClient`. Add `dev_username` and `dev_uuid` to your user-level `~/.gradle/gradle.properties` to see your own skin in development.
+The Fabric and NeoForge jars are written to `fabric/build/libs` and `neoforge/build/libs`. Pass `-Pmc=1.21.1`, `-Pmc=26.1`, `-Pmc=26.2`, `-Pmc=26.3` (the default) or `-Pmc=26.4` (Fabric only) to build for another Minecraft version. To run a development client, use `./gradlew :fabric:runClient` or `./gradlew :neoforge:runClient`. Add `dev_username` and `dev_uuid` to your user-level `~/.gradle/gradle.properties` to see your own skin in development.
 
 ## License
 

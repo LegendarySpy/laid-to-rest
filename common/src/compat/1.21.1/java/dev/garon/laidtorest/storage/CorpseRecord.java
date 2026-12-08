@@ -275,11 +275,11 @@ public final class CorpseRecord {
         return r;
     }
 
-    private static int intOr(CompoundTag t, String k, int d) {
+    static int intOr(CompoundTag t, String k, int d) {
         return t.contains(k) ? t.getInt(k) : d;
     }
 
-    private static long longOr(CompoundTag t, String k, long d) {
+    static long longOr(CompoundTag t, String k, long d) {
         return t.contains(k) ? t.getLong(k) : d;
     }
 
@@ -291,25 +291,25 @@ public final class CorpseRecord {
         return t.contains(k) ? t.getBoolean(k) : d;
     }
 
-    private static String stringOr(CompoundTag t, String k, String d) {
+    static String stringOr(CompoundTag t, String k, String d) {
         return t.contains(k) ? t.getString(k) : d;
     }
 
-    private static <T> void store(CompoundTag t, String k, Codec<T> codec, DynamicOps<Tag> ops, T value) {
+    static <T> void store(CompoundTag t, String k, Codec<T> codec, DynamicOps<Tag> ops, T value) {
         t.put(k, codec.encodeStart(ops, value).getOrThrow(IllegalStateException::new));
     }
 
-    private static <T> Optional<T> read(CompoundTag t, String k, Codec<T> codec, DynamicOps<Tag> ops) {
+    static <T> Optional<T> read(CompoundTag t, String k, Codec<T> codec, DynamicOps<Tag> ops) {
         Tag tag = t.get(k);
         return tag == null ? Optional.empty() : codec.parse(ops, tag).result();
     }
 
-    private static ResourceKey<Level> dimension(String id) {
+    static ResourceKey<Level> dimension(String id) {
         ResourceLocation parsed = ResourceLocation.tryParse(id);
         return ResourceKey.create(Registries.DIMENSION, parsed == null ? Level.OVERWORLD.location() : parsed);
     }
 
-    private static <E extends Enum<E>> E parse(Class<E> type, String name, E fallback) {
+    static <E extends Enum<E>> E parse(Class<E> type, String name, E fallback) {
         try {
             return Enum.valueOf(type, name);
         } catch (IllegalArgumentException e) {

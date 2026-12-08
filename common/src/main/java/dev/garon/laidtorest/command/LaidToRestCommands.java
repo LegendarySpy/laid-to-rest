@@ -5,16 +5,20 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.garon.laidtorest.LaidToRest;
+import dev.garon.laidtorest.compat.Compat;
 import dev.garon.laidtorest.corpse.CorpseEntity;
 import dev.garon.laidtorest.inventory.CustodyEntry;
+import dev.garon.laidtorest.menu.HistoryMenu;
 import dev.garon.laidtorest.storage.CorpseRecord;
 import dev.garon.laidtorest.storage.CorpseStore;
+import dev.garon.laidtorest.storage.DeathHistory;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -22,55 +26,72 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.Relative;
+import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.phys.Vec3;
 
-/** Player self-service ({@code /laidtorest bodies}) and operator inspection, repair and cleanup. */
+/** Player death history ({@code /laidtorest history}) and operator inspection, repair and cleanup. */
 public final class LaidToRestCommands {
+    private static final PermissionCheck GAMEMASTERS = new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER);
+    private static final PermissionCheck ADMINS = new PermissionCheck.Require(Permissions.COMMANDS_ADMIN);
+
     private LaidToRestCommands() {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal(LaidToRest.MOD_ID)
-            .then(Commands.literal("bodies").executes(LaidToRestCommands::ownBodies))
+            .then(Commands.literal("history")
+                .executes(ctx -> history(ctx, ctx.getSource().getPlayerOrException()))
+                .then(Commands.argument("player", EntityArgument.player())
+                    .requires(Commands.hasPermission(GAMEMASTERS))
+                    .executes(ctx -> history(ctx, EntityArgument.getPlayer(ctx, "player")))))
             .then(Commands.literal("list")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(GAMEMASTERS))
                 .executes(ctx -> list(ctx, null))
-                .then(Commands.argument("owner", StringArgumentType.word())
+                .then(Commands.argument("owner", Compat.word())
                     .executes(ctx -> list(ctx, StringArgumentType.getString(ctx, "owner")))))
             .then(Commands.literal("inspect")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(GAMEMASTERS))
                 .then(Commands.argument("corpse", UuidArgument.uuid()).executes(LaidToRestCommands::inspect)))
             .then(Commands.literal("repair")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(GAMEMASTERS))
                 .then(Commands.argument("corpse", UuidArgument.uuid()).executes(LaidToRestCommands::repair)))
             .then(Commands.literal("tp")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(GAMEMASTERS))
                 .then(Commands.argument("corpse", UuidArgument.uuid()).executes(LaidToRestCommands::teleport)))
             .then(Commands.literal("delete")
-                .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+                .requires(Commands.hasPermission(ADMINS))
                 .then(Commands.argument("corpse", UuidArgument.uuid())
                     .then(Commands.literal("confirm").executes(LaidToRestCommands::delete)))));
     }
 
-    private static int ownBodies(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        ServerPlayer player = ctx.getSource().getPlayerOrException();
-        List<CorpseRecord> mine = store(ctx).ownedBy(player.getUUID());
-        if (mine.isEmpty()) {
-            ctx.getSource().sendSuccess(() -> Component.translatable("laidtorest.command.no_bodies"), false);
+    private static int history(CommandContext<CommandSourceStack> ctx, ServerPlayer target) throws CommandSyntaxException {
+        ServerPlayer viewer = ctx.getSource().getPlayerOrException();
+        CorpseStore store = store(ctx);
+        // Bodies from before history existed join it the first time it's opened.
+        for (CorpseRecord r : store.all()) {
+            if (r.owner.equals(target.getUUID())) {
+                store.history().update(r);
+            }
+        }
+        List<DeathHistory.Death> deaths = store.history().of(target.getUUID());
+        if (deaths.isEmpty()) {
+            ctx.getSource().sendSuccess(() -> Component.translatable("laidtorest.history.none"), false);
             return 0;
         }
-        for (CorpseRecord r : mine) {
-            ctx.getSource().sendSuccess(() -> describe(r, false), false);
-        }
-        return mine.size();
+        String name = target.getGameProfile().name();
+        LaidToRest.openHistory(viewer, Component.translatable("laidtorest.history.title", name),
+            HistoryMenu.open(store, name, ResolvableProfile.createResolved(target.getGameProfile()), deaths));
+        return deaths.size();
     }
 
     private static int list(CommandContext<CommandSourceStack> ctx, String owner) {
         int n = 0;
         for (CorpseRecord r : store(ctx).all()) {
             if (owner == null || r.ownerName.equalsIgnoreCase(owner)) {
-                ctx.getSource().sendSuccess(() -> describe(r, true), false);
+                ctx.getSource().sendSuccess(() -> describe(r), false);
                 n++;
             }
         }
@@ -85,7 +106,7 @@ public final class LaidToRestCommands {
             return 0;
         }
         CommandSourceStack src = ctx.getSource();
-        src.sendSuccess(() -> describe(r, true), false);
+        src.sendSuccess(() -> describe(r), false);
         src.sendSuccess(() -> Component.literal("  lifecycle=" + r.lifecycle + " revision=" + r.revision + " environment=" + r.environment
             + " pose=" + r.pose + " cause=" + r.cause + " loadedAge=" + r.loadedAgeTicks + " projection="
             + store(ctx).projection(r.id)).withStyle(ChatFormatting.GRAY), false);
@@ -162,10 +183,10 @@ public final class LaidToRestCommands {
         return 1;
     }
 
-    private static MutableComponent describe(CorpseRecord r, boolean operator) {
+    private static MutableComponent describe(CorpseRecord r) {
         Vec3 p = r.anchor;
         String coords = String.format(Locale.ROOT, "%d %d %d", (int) Math.floor(p.x), (int) Math.floor(p.y), (int) Math.floor(p.z));
-        MutableComponent line = Component.literal(operator ? r.ownerName + " " : "")
+        MutableComponent line = Component.literal(r.ownerName + " ")
             .append(Component.literal(coords).withStyle(ChatFormatting.AQUA))
             .append(Component.literal(" " + r.dimension.identifier().getPath()).withStyle(ChatFormatting.GRAY))
             .append(Component.translatable("laidtorest.command.stacks", r.outstandingStacks()).withStyle(ChatFormatting.YELLOW));
@@ -175,11 +196,8 @@ public final class LaidToRestCommands {
         if (!r.bodyAvailable) {
             line.append(Component.translatable("laidtorest.status.unavailable").withStyle(ChatFormatting.RED));
         }
-        if (operator) {
-            line.withStyle(s -> s.withClickEvent(new ClickEvent.SuggestCommand("/laidtorest inspect " + r.id))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal(r.id.toString()))));
-        }
-        return line;
+        return line.withStyle(s -> s.withClickEvent(new ClickEvent.SuggestCommand("/laidtorest inspect " + r.id))
+            .withHoverEvent(new HoverEvent.ShowText(Component.literal(r.id.toString()))));
     }
 
     private static CorpseStore store(CommandContext<CommandSourceStack> ctx) {

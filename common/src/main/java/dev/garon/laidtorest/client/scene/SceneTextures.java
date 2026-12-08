@@ -2,6 +2,7 @@ package dev.garon.laidtorest.client.scene;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.garon.laidtorest.LaidToRest;
+import dev.garon.laidtorest.compat.ClientCompat;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashSet;
@@ -11,9 +12,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import org.jspecify.annotations.Nullable;
@@ -48,16 +46,14 @@ public final class SceneTextures {
         if (FAILED.contains(source)) {
             return null;
         }
-        TextureManager textures = Minecraft.getInstance().getTextureManager();
-        AbstractTexture current = textures.getTexture(source);
-        Key key = new Key(source, System.identityHashCode(current), slim, armor, params);
+        Key key = new Key(source, System.identityHashCode(Minecraft.getInstance().getTextureManager().getTexture(source)), slim, armor, params);
         long now = System.currentTimeMillis();
         Entry cached = CACHE.get(key);
         if (cached != null) {
             cached.lastUsed = now;
             return cached.id;
         }
-        NativeImage src = readPixels(current, source);
+        NativeImage src = readPixels(source);
         if (src == null) {
             FAILED.add(source);
             LaidToRest.LOG.info("Death scene: can't read {}, drawing it untreated", source);
@@ -70,11 +66,11 @@ public final class SceneTextures {
                 return null;
             }
             Identifier id = LaidToRest.id("scene/" + nextId++);
-            textures.register(id, new DynamicTexture(id::toString, out));
+            ClientCompat.registerTexture(id, out);
             Entry entry = new Entry(id);
             entry.lastUsed = now;
             CACHE.put(key, entry);
-            evict(textures, now);
+            evict(now);
             return id;
         }
     }
@@ -103,12 +99,10 @@ public final class SceneTextures {
         return out;
     }
 
-    private static @Nullable NativeImage readPixels(AbstractTexture texture, Identifier source) {
-        if (texture instanceof DynamicTexture dynamic && dynamic.getPixels() != null) {
-            NativeImage pixels = dynamic.getPixels();
-            NativeImage copy = new NativeImage(pixels.getWidth(), pixels.getHeight(), false);
-            copy.copyFrom(pixels);
-            return copy;
+    private static @Nullable NativeImage readPixels(Identifier source) {
+        NativeImage held = ClientCompat.copyPixels(source);
+        if (held != null) {
+            return held;
         }
         Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(source);
         if (resource.isEmpty()) {
@@ -122,14 +116,14 @@ public final class SceneTextures {
     }
 
     /** Releases least-recently-used textures over the cap, but only ones no body has drawn for a while. */
-    private static void evict(TextureManager textures, long now) {
+    private static void evict(long now) {
         Iterator<Map.Entry<Key, Entry>> it = CACHE.entrySet().iterator();
         while (CACHE.size() > MAX_ENTRIES && it.hasNext()) {
             Entry e = it.next().getValue();
             if (now - e.lastUsed < IDLE_BEFORE_EVICT_MS) {
                 break;
             }
-            textures.release(e.id);
+            ClientCompat.releaseTexture(e.id);
             it.remove();
         }
     }

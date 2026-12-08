@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.garon.laidtorest.mixin",
+  "compatibilityLevel": "JAVA_${java_version}",
+  "mixins": ["EntityTypeMixin", "LivingEntityDeathMixin", "LivingEntityInvoker"],
+  "client": ["SkinTextureDownloaderMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

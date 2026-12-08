@@ -277,21 +277,21 @@ public final class CorpseRecord {
         return r;
     }
 
-    private static int dataVersion() {
+    static int dataVersion() {
         return SharedConstants.getCurrentVersion().dataVersion().version();
     }
 
     /** Brings item data saved by an older Minecraft up to date; a no-op for current or newer data. */
-    private static Tag upgrade(DataFixer fixer, Tag item, int fromVersion) {
+    static Tag upgrade(DataFixer fixer, Tag item, int fromVersion) {
         return fixer.update(References.ITEM_STACK, new Dynamic<>(NbtOps.INSTANCE, item), fromVersion, dataVersion()).getValue();
     }
 
-    private static ResourceKey<Level> dimension(String id) {
+    static ResourceKey<Level> dimension(String id) {
         Identifier parsed = Identifier.tryParse(id);
         return ResourceKey.create(Registries.DIMENSION, parsed == null ? Level.OVERWORLD.identifier() : parsed);
     }
 
-    private static <E extends Enum<E>> E parse(Class<E> type, String name, E fallback) {
+    static <E extends Enum<E>> E parse(Class<E> type, String name, E fallback) {
         try {
             return Enum.valueOf(type, name);
         } catch (IllegalArgumentException e) {

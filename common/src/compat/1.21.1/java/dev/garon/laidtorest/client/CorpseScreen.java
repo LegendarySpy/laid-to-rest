@@ -1,6 +1,7 @@
 package dev.garon.laidtorest.client;
 
 import dev.garon.laidtorest.corpse.CorpseEntity;
+import dev.garon.laidtorest.corpse.SceneCause;
 import dev.garon.laidtorest.inventory.RecoveryResult;
 import dev.garon.laidtorest.menu.CorpseMenu;
 import dev.garon.laidtorest.menu.CustodyContainer;
@@ -8,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
@@ -22,22 +24,22 @@ import org.jspecify.annotations.Nullable;
 
 /** Vanilla-styled recovery screen: owner header, worn strip with Take all, inventory grid. */
 public class CorpseScreen extends AbstractContainerScreen<CorpseMenu> {
-    private static final int BG = 0xFFC6C6C6;
-    private static final int LIGHT = 0xFFFFFFFF;
-    private static final int SHADOW = 0xFF555555;
-    private static final int SLOT_DARK = 0xFF373737;
-    private static final int SLOT_FILL = 0xFF8B8B8B;
-    private static final int TEXT = 0xFF404040;
-    private static final int HEADER = 0xFF3A3D46;
-    private static final int HEADER_EDGE = 0xFF24262C;
-    private static final int HEADER_TEXT = 0xFFEDE6D3;
-    private static final int HEADER_DIM = 0xFFB5AE9C;
+    static final int BG = 0xFFC6C6C6;
+    static final int LIGHT = 0xFFFFFFFF;
+    static final int SHADOW = 0xFF555555;
+    static final int SLOT_DARK = 0xFF373737;
+    static final int SLOT_FILL = 0xFF8B8B8B;
+    static final int TEXT = 0xFF404040;
+    static final int HEADER = 0xFF3A3D46;
+    static final int HEADER_EDGE = 0xFF24262C;
+    static final int HEADER_TEXT = 0xFFEDE6D3;
+    static final int HEADER_DIM = 0xFFB5AE9C;
     private static final int OK = 0xFF2E6B2E;
     private static final int WARN = 0xFF8A5A12;
     private static final int BAD = 0xFF8E2A2A;
 
-    private static final int HEADER_Y = 5;
-    private static final int HEADER_H = 24;
+    static final int HEADER_Y = 5;
+    static final int HEADER_H = 24;
     private static final int BUTTON_X = 102;
     private static final int RESULT_TICKS = 100;
 
@@ -138,7 +140,7 @@ public class CorpseScreen extends AbstractContainerScreen<CorpseMenu> {
         }
     }
 
-    private static void panel(GuiGraphics g, int x, int y, int w, int h) {
+    static void panel(GuiGraphics g, int x, int y, int w, int h) {
         g.fill(x + 1, y, x + w - 1, y + h, 0xFF000000);
         g.fill(x, y + 1, x + w, y + h - 1, 0xFF000000);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, LIGHT);
@@ -146,7 +148,7 @@ public class CorpseScreen extends AbstractContainerScreen<CorpseMenu> {
         g.fill(x + 3, y + 3, x + w - 3, y + h - 3, BG);
     }
 
-    private static void slotFrame(GuiGraphics g, int x, int y) {
+    static void slotFrame(GuiGraphics g, int x, int y) {
         g.fill(x, y, x + 18, y + 18, SLOT_DARK);
         g.fill(x + 1, y + 1, x + 18, y + 18, LIGHT);
         g.fill(x + 1, y + 1, x + 17, y + 17, SLOT_FILL);
@@ -161,10 +163,10 @@ public class CorpseScreen extends AbstractContainerScreen<CorpseMenu> {
         int textX = 30;
         CorpseEntity body = body();
         String name = body != null ? body.ownerName() : title.getString();
-        g.drawString(font, fit(name, textRight - textX), textX, HEADER_Y + 4, HEADER_TEXT, true);
+        g.drawString(font, fit(font, name, textRight - textX), textX, HEADER_Y + 4, HEADER_TEXT, true);
         if (body != null) {
-            String detail = causeLabel(body).getString() + " · " + ago(body.deathEpochMillis()).getString();
-            g.drawString(font, fit(detail, textRight - textX), textX, HEADER_Y + 14, HEADER_DIM, false);
+            String detail = causeLabel(body.cause()).getString() + " · " + ago(body.deathEpochMillis()).getString();
+            g.drawString(font, fit(font, detail, textRight - textX), textX, HEADER_Y + 14, HEADER_DIM, false);
         }
         if (multi) {
             String page = (menu.page() + 1) + "/" + menu.pageCount();
@@ -178,7 +180,7 @@ public class CorpseScreen extends AbstractContainerScreen<CorpseMenu> {
         g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, TEXT, false);
     }
 
-    private String fit(String text, int width) {
+    static String fit(Font font, String text, int width) {
         if (font.width(text) <= width) {
             return text;
         }
@@ -233,8 +235,8 @@ public class CorpseScreen extends AbstractContainerScreen<CorpseMenu> {
         return e instanceof CorpseEntity c ? c : null;
     }
 
-    static Component causeLabel(CorpseEntity body) {
-        return Component.translatable("laidtorest.cause." + body.cause().name().toLowerCase(Locale.ROOT));
+    static Component causeLabel(SceneCause cause) {
+        return Component.translatable("laidtorest.cause." + cause.name().toLowerCase(Locale.ROOT));
     }
 
     static Component ago(long epochMillis) {

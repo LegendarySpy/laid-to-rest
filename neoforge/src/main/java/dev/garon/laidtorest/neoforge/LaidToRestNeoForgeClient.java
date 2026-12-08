@@ -3,6 +3,7 @@ package dev.garon.laidtorest.neoforge;
 import dev.garon.laidtorest.LaidToRest;
 import dev.garon.laidtorest.client.CorpseRenderer;
 import dev.garon.laidtorest.client.CorpseScreen;
+import dev.garon.laidtorest.client.HistoryScreen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -22,5 +23,6 @@ public final class LaidToRestNeoForgeClient {
     @SubscribeEvent
     static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(LaidToRestNeoForge.MENU.get(), CorpseScreen::new);
+        event.register(LaidToRestNeoForge.HISTORY_MENU.get(), HistoryScreen::new);
     }
 }

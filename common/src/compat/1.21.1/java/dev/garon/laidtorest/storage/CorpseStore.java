@@ -9,7 +9,6 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -40,6 +39,7 @@ public final class CorpseStore {
     private final Map<UUID, CorpseRecord> records = new HashMap<>();
     private final Map<UUID, UUID> projections = new HashMap<>();
     private final Set<UUID> dirty = new HashSet<>();
+    private final DeathHistory history;
     private final List<Consumer<CorpseRecord>> listeners = new ArrayList<>();
     private int ticks;
 
@@ -49,6 +49,7 @@ public final class CorpseStore {
         this.corpseDir = root.resolve("corpses");
         this.quarantineDir = root.resolve("quarantine");
         this.adoptedFile = root.resolve("adopted.txt");
+        this.history = new DeathHistory(root.resolve("history"), server.registryAccess());
     }
 
     public static void open(MinecraftServer server) {
@@ -80,6 +81,10 @@ public final class CorpseStore {
         return server;
     }
 
+    public DeathHistory history() {
+        return history;
+    }
+
     // ---- records ----
 
     public @Nullable CorpseRecord get(UUID corpseId) {
@@ -88,17 +93,6 @@ public final class CorpseStore {
 
     public Collection<CorpseRecord> all() {
         return records.values();
-    }
-
-    public List<CorpseRecord> ownedBy(UUID owner) {
-        List<CorpseRecord> out = new ArrayList<>();
-        for (CorpseRecord r : records.values()) {
-            if (r.owner.equals(owner)) {
-                out.add(r);
-            }
-        }
-        out.sort(Comparator.comparingLong((CorpseRecord r) -> r.deathEpochMillis).reversed());
-        return out;
     }
 
     /** Persists a new record. Returns false, without registering it, if it could not be written. */
@@ -245,6 +239,14 @@ public final class CorpseStore {
             LaidToRest.LOG.error("Failed to save corpse record {}", record.id, e);
             return false;
         }
+    }
+
+    /** Writes to a temp file first, so a crash mid-write leaves the previous file intact. */
+    static void writeNbt(CompoundTag tag, Path dir, Path target) throws IOException {
+        Files.createDirectories(dir);
+        Path tmp = Files.createTempFile(dir, target.getFileName().toString(), ".tmp");
+        NbtIo.writeCompressed(tag, tmp);
+        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 
     private void loadAll() {
