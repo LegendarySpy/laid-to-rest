@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -22,7 +23,17 @@ import org.jspecify.annotations.Nullable;
 
 public final class ClientCompat {
     private static final Map<Identifier, TextureResources> OWN_TEXTURES = new HashMap<>();
-    private static final Map<Identifier, NativeImage> DOWNLOADED_PIXELS = new HashMap<>();
+    private static final int MAX_DOWNLOADED = 256;
+    private static final Map<Identifier, NativeImage> DOWNLOADED_PIXELS = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Identifier, NativeImage> eldest) {
+            if (size() > MAX_DOWNLOADED) {
+                eldest.getValue().close();
+                return true;
+            }
+            return false;
+        }
+    };
 
     private ClientCompat() {
     }

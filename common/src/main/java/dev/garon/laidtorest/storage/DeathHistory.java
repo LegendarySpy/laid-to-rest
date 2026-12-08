@@ -35,8 +35,9 @@ public final class DeathHistory {
     public record Item(int entryId, SlotAddress origin, ItemStack stack) {
     }
 
+    /** {@code unreadable} keeps saved items that no longer decode, such as ones from a removed mod, so saving doesn't erase them. */
     public record Death(UUID corpseId, long epochMillis, Component message, SceneCause cause, ResourceKey<Level> dimension, BlockPos pos,
-                        List<Item> items) {
+                        List<Item> items, List<CompoundTag> unreadable) {
     }
 
     private final Path dir;
@@ -78,7 +79,7 @@ public final class DeathHistory {
             return;
         }
         Death death = new Death(record.id, record.deathEpochMillis, record.deathMessage, record.cause, record.deathDimension,
-            BlockPos.containing(record.deathPos), List.copyOf(items));
+            BlockPos.containing(record.deathPos), List.copyOf(items), old != null ? old.unreadable() : List.of());
         if (old != null) {
             deaths.set(index, death);
         } else {
@@ -116,6 +117,7 @@ public final class DeathHistory {
                 it.store("item", ItemStack.CODEC, ops, item.stack());
                 items.add(it);
             }
+            d.unreadable().forEach(raw -> items.add(raw.copy()));
             t.put("items", items);
             list.add(t);
         }
@@ -155,6 +157,7 @@ public final class DeathHistory {
                 continue;
             }
             List<Item> items = new ArrayList<>();
+            List<CompoundTag> unreadable = new ArrayList<>();
             ListTag itemList = t.getListOrEmpty("items");
             for (int j = 0; j < itemList.size(); j++) {
                 CompoundTag it = itemList.getCompoundOrEmpty(j);
@@ -162,15 +165,18 @@ public final class DeathHistory {
                 if (raw == null) {
                     continue;
                 }
-                ItemStack.CODEC.parse(ops, CorpseRecord.upgrade(fixer, raw, dataVersion)).result()
-                    .filter(stack -> !stack.isEmpty())
-                    .ifPresent(stack -> items.add(new Item(it.getIntOr("entry", -1), it.read("origin", SlotAddress.CODEC).orElse(SlotAddress.UNKNOWN), stack)));
+                ItemStack stack = ItemStack.CODEC.parse(ops, CorpseRecord.upgrade(fixer, raw, dataVersion)).result().orElse(ItemStack.EMPTY);
+                if (stack.isEmpty()) {
+                    unreadable.add(it.copy());
+                    continue;
+                }
+                items.add(new Item(it.getIntOr("entry", -1), it.read("origin", SlotAddress.CODEC).orElse(SlotAddress.UNKNOWN), stack));
             }
             deaths.add(new Death(id, t.getLongOr("epoch_millis", 0L),
                 t.read("message", ComponentSerialization.CODEC, ops).orElse(Component.empty()),
                 CorpseRecord.parse(SceneCause.class, t.getStringOr("cause", ""), SceneCause.GENERIC),
                 CorpseRecord.dimension(t.getStringOr("dimension", "minecraft:overworld")),
-                t.read("pos", BlockPos.CODEC).orElse(BlockPos.ZERO), List.copyOf(items)));
+                t.read("pos", BlockPos.CODEC).orElse(BlockPos.ZERO), List.copyOf(items), List.copyOf(unreadable)));
         }
         return deaths;
     }

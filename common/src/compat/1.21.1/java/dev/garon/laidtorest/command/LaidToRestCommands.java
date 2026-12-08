@@ -64,6 +64,12 @@ public final class LaidToRestCommands {
     private static int history(CommandContext<CommandSourceStack> ctx, ServerPlayer target) throws CommandSyntaxException {
         ServerPlayer viewer = ctx.getSource().getPlayerOrException();
         CorpseStore store = store(ctx);
+        // Bodies from before history existed join it the first time it's opened.
+        for (CorpseRecord r : store.all()) {
+            if (r.owner.equals(target.getUUID())) {
+                store.history().update(r);
+            }
+        }
         List<DeathHistory.Death> deaths = store.history().of(target.getUUID());
         if (deaths.isEmpty()) {
             ctx.getSource().sendSuccess(() -> Component.translatable("laidtorest.history.none"), false);
