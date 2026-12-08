@@ -18,8 +18,13 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -165,6 +170,7 @@ public final class DeathCapture {
                 kept.truncateEntries(before);
                 return false;
             }
+            store.history().update(kept);
             return true;
         }
         ServerLevel level = player.level();
@@ -202,6 +208,14 @@ public final class DeathCapture {
             return false;
         }
         KEPT.put(player.getUUID(), record);
+        store.history().update(record);
+        MutableComponent link = Component.translatable("laidtorest.history.link").withStyle(s -> s.withColor(ChatFormatting.GREEN)
+            .withClickEvent(new ClickEvent.RunCommand("/" + LaidToRest.MOD_ID + " history"))
+            .withHoverEvent(new HoverEvent.ShowText(Component.translatable("laidtorest.history.link.hover"))));
+        BlockPos at = BlockPos.containing(record.anchor);
+        player.sendSystemMessage(record.bodyAvailable
+            ? Component.translatable("laidtorest.history.body_chat", at.getX(), at.getY(), at.getZ()).append(" ").append(link)
+            : link);
         return true;
     }
 

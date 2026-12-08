@@ -4,8 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dev.garon.laidtorest.LaidToRest;
 import java.util.EnumMap;
 import java.util.Map;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import dev.garon.laidtorest.compat.ClientCompat;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
@@ -25,7 +24,7 @@ public final class SceneDecals {
         int v = Math.floorMod(seed, VARIANTS);
         if (set[v] == null) {
             Identifier id = LaidToRest.id("decal/" + kind.name().toLowerCase(java.util.Locale.ROOT) + "_" + v);
-            Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, build(kind, seed * 31 + v)));
+            ClientCompat.registerTexture(id, build(kind, seed * 31 + v));
             set[v] = id;
         }
         return set[v];
@@ -81,6 +80,6 @@ public final class SceneDecals {
     }
 
     private static int argb(int rgb, float alpha) {
-        return ((int) (Mth.clamp(alpha, 0f, 1f) * 255) << 24) | rgb;
+        return ((int) (Math.clamp(alpha, 0f, 1f) * 255) << 24) | rgb;
     }
 }

@@ -1,6 +1,7 @@
 package dev.garon.laidtorest.menu;
 
 import dev.garon.laidtorest.LaidToRest;
+import dev.garon.laidtorest.compat.ContainerSlot;
 import dev.garon.laidtorest.corpse.CorpseEntity;
 import dev.garon.laidtorest.inventory.RecoveryResult;
 import dev.garon.laidtorest.inventory.RecoveryService;
@@ -86,7 +87,7 @@ public final class CorpseMenu extends AbstractContainerMenu {
         }
     }
 
-    private final class CorpseSlot extends Slot {
+    private final class CorpseSlot extends ContainerSlot {
         CorpseSlot(Container container, int slot, int x, int y) {
             super(container, slot, x, y);
         }
@@ -107,7 +108,7 @@ public final class CorpseMenu extends AbstractContainerMenu {
         }
     }
 
-    private static final Identifier[] STRIP_ICONS = {
+    static final Identifier[] STRIP_ICONS = {
         InventoryMenu.EMPTY_ARMOR_SLOT_HELMET, InventoryMenu.EMPTY_ARMOR_SLOT_CHESTPLATE, InventoryMenu.EMPTY_ARMOR_SLOT_LEGGINGS,
         InventoryMenu.EMPTY_ARMOR_SLOT_BOOTS, InventoryMenu.EMPTY_ARMOR_SLOT_SHIELD
     };

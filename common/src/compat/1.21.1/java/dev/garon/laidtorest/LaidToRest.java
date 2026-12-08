@@ -6,6 +6,7 @@ import dev.garon.laidtorest.corpse.CorpseEntity;
 import dev.garon.laidtorest.death.DeathCapture;
 import dev.garon.laidtorest.interop.OtherBodies;
 import dev.garon.laidtorest.menu.CorpseMenu;
+import dev.garon.laidtorest.menu.HistoryMenu;
 import dev.garon.laidtorest.storage.CorpseRecord;
 import dev.garon.laidtorest.storage.CorpseStore;
 import java.nio.file.Path;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -29,6 +31,8 @@ public final class LaidToRest {
     private static @Nullable Path configDir;
     private static @Nullable Supplier<EntityType<CorpseEntity>> corpseType;
     private static @Nullable Supplier<MenuType<CorpseMenu>> menuType;
+    private static @Nullable Supplier<MenuType<HistoryMenu>> historyMenuType;
+    private static @Nullable HistoryOpener historyOpener;
     private static LaidToRestConfig config = LaidToRestConfig.defaults();
 
     private LaidToRest() {
@@ -38,11 +42,19 @@ public final class LaidToRest {
         return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
     }
 
+    /** Opens the history menu the way the loader sends its opening data to the client. */
+    public interface HistoryOpener {
+        void open(ServerPlayer player, Component title, HistoryMenu.Opening opening);
+    }
+
     /** Called once by each loader before any gameplay hook runs. */
-    public static void init(Path loaderConfigDir, Supplier<EntityType<CorpseEntity>> corpse, Supplier<MenuType<CorpseMenu>> menu) {
+    public static void init(Path loaderConfigDir, Supplier<EntityType<CorpseEntity>> corpse, Supplier<MenuType<CorpseMenu>> menu,
+                            Supplier<MenuType<HistoryMenu>> historyMenu, HistoryOpener opener) {
         configDir = loaderConfigDir;
         corpseType = corpse;
         menuType = menu;
+        historyMenuType = historyMenu;
+        historyOpener = opener;
         config = LaidToRestConfig.load(loaderConfigDir.resolve(MOD_ID + "-server.properties"));
     }
 
@@ -65,6 +77,20 @@ public final class LaidToRest {
             throw new IllegalStateException("Laid to Rest not initialized");
         }
         return menuType.get();
+    }
+
+    public static MenuType<HistoryMenu> historyMenuType() {
+        if (historyMenuType == null) {
+            throw new IllegalStateException("Laid to Rest not initialized");
+        }
+        return historyMenuType.get();
+    }
+
+    public static void openHistory(ServerPlayer player, Component title, HistoryMenu.Opening opening) {
+        if (historyOpener == null) {
+            throw new IllegalStateException("Laid to Rest not initialized");
+        }
+        historyOpener.open(player, title, opening);
     }
 
     public static LaidToRestConfig config() {

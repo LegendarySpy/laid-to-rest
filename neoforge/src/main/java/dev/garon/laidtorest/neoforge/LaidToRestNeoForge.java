@@ -7,11 +7,13 @@ import dev.garon.laidtorest.death.DeathCapture;
 import dev.garon.laidtorest.interop.OtherBodies;
 import dev.garon.laidtorest.inventory.RecoveryService;
 import dev.garon.laidtorest.menu.CorpseMenu;
+import dev.garon.laidtorest.menu.HistoryMenu;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -24,6 +26,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
@@ -50,10 +53,14 @@ public final class LaidToRestNeoForge {
     public static final DeferredHolder<MenuType<?>, MenuType<CorpseMenu>> MENU = MENUS.register("corpse",
         () -> new MenuType<>(CorpseMenu::new, FeatureFlags.VANILLA_SET));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<HistoryMenu>> HISTORY_MENU = MENUS.register("history",
+        () -> IMenuTypeExtension.create((id, inv, buf) -> new HistoryMenu(id, inv, HistoryMenu.Data.STREAM_CODEC.decode(buf))));
+
     public LaidToRestNeoForge(IEventBus modBus) {
         ENTITIES.register(modBus);
         MENUS.register(modBus);
-        LaidToRest.init(FMLPaths.CONFIGDIR.get(), CORPSE, MENU);
+        LaidToRest.init(FMLPaths.CONFIGDIR.get(), CORPSE, MENU, HISTORY_MENU, (player, title, opening) -> player.openMenu(
+            new SimpleMenuProvider(opening.menu(), title), buf -> HistoryMenu.Data.STREAM_CODEC.encode(buf, opening.data())));
 
         if (ModList.get().isLoaded("curios")) {
             RecoveryService.registerProvider(new CuriosProvider());

@@ -168,7 +168,7 @@ public final class ScenePainter {
             // Side faces: char creeps up from the edge that touched the ground.
             boolean groundAtLowFx = (t.face() == Face.RIGHT) == (ground == Face.BACK);
             float d = groundAtLowFx ? t.fx() : 1f - t.fx();
-            return Mth.clamp(1f - d * 1.1f, 0f, 1f);
+            return Math.clamp(1f - d * 1.1f, 0f, 1f);
         }
         return 0.5f;
     }
@@ -176,13 +176,13 @@ public final class ScenePainter {
     private int fire(int rgb, Texel t, int x, int y, float noise, float strength) {
         float g = groundness(t) * strength;
         float patch = hash(x >> 1, y >> 1, p.seed ^ 0x5EEDL);
-        float k = Mth.clamp(g * 1.15f + (patch - 0.5f) * 0.6f, 0f, 1f);
+        float k = Math.clamp(g * 1.15f + (patch - 0.5f) * 0.6f, 0f, 1f);
         // Burn patches on the exposed faces too, so the body reads as burnt from above, not just underneath.
         float coarse = hash(x >> 2, y >> 2, p.seed ^ 0xC0A1L);
         k = Math.max(k, (patch * 0.6f + coarse * 0.6f - 0.35f) * 1.4f * strength);
         if (strength < 1f) {
             // Open fire burns from the feet up rather than from a contact side.
-            k = Math.max(k, Mth.clamp((t.along() - 0.35f) * 1.6f * strength + (patch - 0.5f) * 0.5f, 0f, 1f));
+            k = Math.max(k, Math.clamp((t.along() - 0.35f) * 1.6f * strength + (patch - 0.5f) * 0.5f, 0f, 1f));
         }
         int out = rgb;
         if (k > 0.72f) {
@@ -225,7 +225,7 @@ public final class ScenePainter {
         // Toward the blast along the body, soot thickens.
         float toward = p.blastAlong >= 0 ? 1f - t.along() : t.along();
         float lateral = p.blastAcross * t.across() * 0.5f;
-        float k = Mth.clamp(facing * 0.8f + toward * 0.5f * Math.abs(p.blastAlong) + lateral + 0.1f, 0f, 1f);
+        float k = Math.clamp(facing * 0.8f + toward * 0.5f * Math.abs(p.blastAlong) + lateral + 0.1f, 0f, 1f);
         float rays = hash((int) (t.across() * 9 + 20), (int) (t.along() * 3), p.seed);
         if (noise + rays * 0.3f < k) {
             return ramp(SOOT, luma(rgb) * 0.9f);
@@ -466,7 +466,7 @@ public final class ScenePainter {
             return 0f;
         }
         float d = Mth.sqrt((s.x - x) * (s.x - x) + (s.y - y) * (s.y - y));
-        return Mth.clamp(1f - d / (s.radius + 0.5f), 0f, 1f);
+        return Math.clamp(1f - d / (s.radius + 0.5f), 0f, 1f);
     }
 
     // ---- feature placement ----
@@ -656,12 +656,12 @@ public final class ScenePainter {
     }
 
     static int ramp(int[] ramp, float t) {
-        int i = Mth.clamp((int) (t * ramp.length), 0, ramp.length - 1);
+        int i = Math.clamp((int) (t * ramp.length), 0, ramp.length - 1);
         return ramp[i];
     }
 
     static int mix(int a, int b, float t) {
-        t = Mth.clamp(t, 0f, 1f);
+        t = Math.clamp(t, 0f, 1f);
         int r = (int) Mth.lerp(t, (a >> 16) & 255, (b >> 16) & 255);
         int g = (int) Mth.lerp(t, (a >> 8) & 255, (b >> 8) & 255);
         int bl = (int) Mth.lerp(t, a & 255, b & 255);

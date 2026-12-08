@@ -50,6 +50,7 @@ import net.minecraft.world.phys.AABB;
 /** Draws the posed body with its death scene, decals and props, or an arm above a shallow burial. */
 public class CorpseRenderer extends CorpseRendererBase {
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.HEAD};
+    private static final int DECAYED = 0xFFA9B39C;
     private static final Identifier SKELETON = Identifier.withDefaultNamespace("textures/entity/skeleton/skeleton.png");
     private static final Identifier ARROW = Identifier.withDefaultNamespace("textures/entity/projectiles/arrow.png");
     private static final Identifier TRIDENT_TEXTURE = Identifier.withDefaultNamespace("textures/entity/trident/trident.png");
@@ -116,6 +117,7 @@ public class CorpseRenderer extends CorpseRendererBase {
         state.deathAge = Math.max(0, now - entity.deathGameTime());
         state.environmentAge = Math.max(0, now - entity.environmentSince());
         state.skeleton = entity.hasFlag(CorpseEntity.FLAG_SKELETON);
+        state.decay = entity.decay();
         state.marker = entity.hasFlag(CorpseEntity.FLAG_MARKER);
         state.faceDown = state.pose == BodyPose.IMPACT || state.pose == BodyPose.FLOAT && state.cause == SceneCause.DROWNING;
         state.projectiles = Math.min(entity.projectileCount(), MAX_ARROWS);
@@ -194,7 +196,7 @@ public class CorpseRenderer extends CorpseRendererBase {
         }
         if (state.cause == SceneCause.DROWNING && state.environment != BodyEnvironment.LAVA) {
             // Dries once out of the water; environment age counts from when it left.
-            return Mth.clamp(1f - state.environmentAge / (float) DRY_TICKS, 0f, 1f);
+            return Math.clamp(1f - state.environmentAge / (float) DRY_TICKS, 0f, 1f);
         }
         return 0f;
     }
@@ -213,7 +215,7 @@ public class CorpseRenderer extends CorpseRendererBase {
     }
 
     private static float stage(float t) {
-        return Math.round(Mth.clamp(t, 0f, 1f) * STAGES) / (float) STAGES;
+        return Math.round(Math.clamp(t, 0f, 1f) * STAGES) / (float) STAGES;
     }
 
     @Override
@@ -223,6 +225,10 @@ public class CorpseRenderer extends CorpseRendererBase {
         if (state.marker) {
             submitMarker(state, skin, poseStack, collector);
         } else {
+            poseStack.pushPose();
+            if (state.decay > CorpseEntity.DECAY_SINK) {
+                poseStack.translate(0.0, -0.4 * (state.decay - CorpseEntity.DECAY_SINK) / (1 - CorpseEntity.DECAY_SINK), 0.0);
+            }
             if (state.scenes && state.environment == BodyEnvironment.GROUND) {
                 submitDecal(state, poseStack, collector);
             }
@@ -234,6 +240,7 @@ public class CorpseRenderer extends CorpseRendererBase {
                     submitTrident(state, trident, poseStack, collector);
                 }
             }
+            poseStack.popPose();
         }
         super.submit(state, poseStack, collector, camera);
     }
@@ -258,7 +265,8 @@ public class CorpseRenderer extends CorpseRendererBase {
                 : null;
             bodyType = treated != null ? model.renderType(treated) : skin.renderType();
         }
-        ClientCompat.submitModel(collector, model, state, poseStack, bodyType, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
+        int tint = state.skeleton ? -1 : ARGB.srgbLerp(Math.min(1f, state.decay / CorpseEntity.DECAY_BONES), -1, DECAYED);
+        ClientCompat.submitTintedModel(collector, model, state, poseStack, bodyType, state.lightCoords, OverlayTexture.NO_OVERLAY, tint, state.outlineColor);
         ArmorModelSet<CorpseBodyModel> armor = state.slim ? slimArmor : wideArmor;
         for (EquipmentSlot slot : ARMOR) {
             if (slot == EquipmentSlot.HEAD && state.rolledHelmet) {

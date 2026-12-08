@@ -59,6 +59,9 @@ public class CorpseEntity extends Entity {
 
     public static final int FLAG_SKELETON = 1;
     public static final int FLAG_MARKER = 2;
+    /** Share of the empty-body time after which an emptied body is bones, and after which the bones sink. */
+    public static final float DECAY_BONES = 0.35f;
+    public static final float DECAY_SINK = 0.7f;
 
     private static final EntityDataAccessor<String> DATA_CORPSE_ID = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<CompoundTag> DATA_PROFILE = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.COMPOUND_TAG);
@@ -68,6 +71,7 @@ public class CorpseEntity extends Entity {
     private static final EntityDataAccessor<Byte> DATA_CAUSE = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> DATA_ENV = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> DATA_FLAGS = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Float> DATA_DECAY = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Byte> DATA_PROJECTILES = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Float> DATA_BODY_YAW = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> DATA_DAMAGE_YAW = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.FLOAT);
@@ -187,6 +191,7 @@ public class CorpseEntity extends Entity {
         builder.define(DATA_CAUSE, (byte) 0);
         builder.define(DATA_ENV, (byte) 0);
         builder.define(DATA_FLAGS, (byte) 0);
+        builder.define(DATA_DECAY, 0f);
         builder.define(DATA_PROJECTILES, (byte) 0);
         builder.define(DATA_BODY_YAW, 0f);
         builder.define(DATA_DAMAGE_YAW, 0f);
@@ -220,7 +225,7 @@ public class CorpseEntity extends Entity {
         for (int i = 0; i < SHOWN.length; i++) {
             entityData.set(DATA_EQUIPMENT[i], shownStack(record, SHOWN[i]));
         }
-        setFlag(FLAG_SKELETON, isSkeletonAge(record));
+        setFlag(FLAG_SKELETON, isSkeletonAge(record) || decay() >= DECAY_BONES);
     }
 
     private static ItemStack shownStack(CorpseRecord record, EquipmentSlot slot) {
@@ -365,17 +370,27 @@ public class CorpseEntity extends Entity {
         }
         record.loadedAgeTicks++;
         if (record.loadedAgeTicks % 200 == 0) {
-            setFlag(FLAG_SKELETON, isSkeletonAge(record));
+            setFlag(FLAG_SKELETON, isSkeletonAge(record) || decay() >= DECAY_BONES);
             CorpseStore.get(level.getServer()).markDirty(record);
         }
         if (!record.hasOutstanding()) {
-            if (++emptyTicks >= LaidToRest.config().emptyBodySeconds() * 20 && !RecoveryService.isMutating(record.id)) {
-                CorpseStore.get(level.getServer()).complete(record);
-                discard();
+            float decay = decayAt(++emptyTicks);
+            if (decay >= 1f && !RecoveryService.isMutating(record.id)) {
+                crumble(level, record);
+            } else if (emptyTicks % 20 == 0 || emptyTicks == 1) {
+                entityData.set(DATA_DECAY, decay);
+                if (decay >= DECAY_BONES && !hasFlag(FLAG_SKELETON)) {
+                    setFlag(FLAG_SKELETON, true);
+                    level.sendParticles(ParticleTypes.ASH, getX(), getY() + 0.2, getZ(), 20, 0.4, 0.1, 0.4, 0.01);
+                }
             }
             return;
         }
-        emptyTicks = 0;
+        if (emptyTicks > 0) {
+            emptyTicks = 0;
+            entityData.set(DATA_DECAY, 0f);
+            setFlag(FLAG_SKELETON, isSkeletonAge(record));
+        }
         if (hasFlag(FLAG_MARKER) || record.burialAnchor != null) {
             if (tickCount % 10 == 0) {
                 tickBurial(level, record);
@@ -704,14 +719,27 @@ public class CorpseEntity extends Entity {
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, level.getBlockState(blockPosition().below())),
             getX(), getY() + 0.1, getZ(), 4 + punches * 4, 0.4, 0.05, 0.4, 0.05);
         if (punches >= PUNCHES_TO_CLEAR) {
-            level.playSound(null, getX(), getY(), getZ(), SoundEvents.ARMOR_STAND_BREAK, SoundSource.PLAYERS, 0.8f, 0.9f);
-            level.sendParticles(ParticleTypes.POOF, getX(), getY() + 0.2, getZ(), 12, 0.4, 0.1, 0.4, 0.02);
-            if (record != null) {
-                CorpseStore.get(level.getServer()).complete(record);
-            }
-            discard();
+            crumble(level, record);
         }
         return true;
+    }
+
+    private void crumble(ServerLevel level, @Nullable CorpseRecord record) {
+        level.playSound(null, getX(), getY(), getZ(), SoundEvents.ARMOR_STAND_BREAK, SoundSource.PLAYERS, 0.8f, 0.9f);
+        level.sendParticles(ParticleTypes.POOF, getX(), getY() + 0.2, getZ(), 12, 0.4, 0.1, 0.4, 0.02);
+        if (record != null) {
+            CorpseStore.get(level.getServer()).complete(record);
+        }
+        discard();
+    }
+
+    private static float decayAt(int emptyTicks) {
+        return Math.min(1f, emptyTicks / (LaidToRest.config().emptyBodySeconds() * 20f));
+    }
+
+    /** How far an emptied body has decayed, from 0 to 1. */
+    public float decay() {
+        return entityData.get(DATA_DECAY);
     }
 
     @Override
@@ -771,6 +799,8 @@ public class CorpseEntity extends Entity {
     protected void readAdditionalSaveData(CompoundTag input) {
         corpseId = read(input, "corpse", UUIDUtil.CODEC);
         floatAnchor = read(input, "float_anchor", Vec3.CODEC);
+        emptyTicks = input.getInt("empty_ticks");
+        entityData.set(DATA_DECAY, decayAt(emptyTicks));
         if (corpseId != null) {
             entityData.set(DATA_CORPSE_ID, corpseId.toString());
         }
@@ -783,6 +813,9 @@ public class CorpseEntity extends Entity {
         }
         if (floatAnchor != null) {
             output.put("float_anchor", Vec3.CODEC.encodeStart(NbtOps.INSTANCE, floatAnchor).getOrThrow());
+        }
+        if (emptyTicks > 0) {
+            output.putInt("empty_ticks", emptyTicks);
         }
     }
 

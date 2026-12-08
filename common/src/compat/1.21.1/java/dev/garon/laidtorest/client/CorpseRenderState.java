@@ -19,6 +19,7 @@ public class CorpseRenderState {
     public long deathAge;
     public long environmentAge;
     public boolean skeleton;
+    public float decay;
     public boolean marker;
     /** Face-down bodies: impact deaths and the drowned. */
     public boolean faceDown;

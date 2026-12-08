@@ -1,20 +1,20 @@
 package dev.garon.laidtorest.client;
 
+import dev.garon.laidtorest.compat.ButtonBase;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 
 /** A vanilla button showing a down arrow; the label is used for narration and the tooltip. */
-final class IconButton extends Button {
+final class IconButton extends ButtonBase {
     IconButton(int x, int y, int width, int height, Component label, Component hint, OnPress onPress) {
-        super(x, y, width, height, label, onPress, DEFAULT_NARRATION);
+        super(x, y, width, height, label, onPress);
         setTooltip(Tooltip.create(Component.empty().append(label).append("\n").append(hint)));
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+    protected void extractButton(GuiGraphicsExtractor graphics) {
         extractDefaultSprite(graphics);
         int color = ARGB.color(alpha, active ? 0xFFFFFF : 0xA0A0A0);
         int x = getX() + (getWidth() - 8) / 2;

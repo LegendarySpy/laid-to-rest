@@ -60,7 +60,7 @@ public record LaidToRestConfig(
             access=%s
             # Operators (permission level 2) may always open bodies.
             operatorAccess=%s
-            # Loaded seconds an emptied body stays before it is removed. Players can also punch an empty body to clear it.
+            # Loaded seconds an emptied body takes to pale, turn to bones, sink and crumble. Players can also punch an empty body to clear it.
             emptyBodySeconds=%d
             # Loaded minutes before a body turns to a skeleton (cosmetic only). 0 disables.
             skeletonAfterMinutes=%d
