@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- Added support for Minecraft 26.4 on Fabric.
+- `/laidtorest history` shows your recent deaths: how you died, where, and what you had, with taken items faded. Operators can view other players'.
+- Dying posts your body's coordinates in chat with a link to your death history.
+- `/laidtorest bodies` is replaced by `/laidtorest history`.
+- Emptied bodies decay, turn to bones, sink and crumble instead of vanishing.
+- Shorter Take all tooltip.
+
 ## 1.1.1
 
 - Corpse bodies become Laid to Rest bodies even after Corpse is removed.
