@@ -5,7 +5,7 @@
 
 <p align="center">
   <b>Your body stays where you fell, tells how you died, and keeps your things safe until you come back.</b><br>
-  Minecraft 1.21.1, 26.1, 26.2, 26.3, 26.4 · Fabric, and NeoForge through 26.3
+  Fabric and NeoForge
 </p>
 
 <p align="center">
