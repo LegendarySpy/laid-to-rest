@@ -39,8 +39,10 @@ jobs:
             neoforge_games: '26.3'
           - mc: '26.4'
             java: 25
-            fabric_games: '26.4'
-            neoforge_games: ''
+            fabric_games: |
+              26.4
+              26.4.1
+            neoforge_games: '26.4.1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
