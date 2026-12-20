@@ -13,7 +13,6 @@ import java.util.List;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -59,8 +58,7 @@ public final class LaidToRestNeoForge {
     public LaidToRestNeoForge(IEventBus modBus) {
         ENTITIES.register(modBus);
         MENUS.register(modBus);
-        LaidToRest.init(FMLPaths.CONFIGDIR.get(), CORPSE, MENU, HISTORY_MENU, (player, title, opening) -> player.openMenu(
-            new SimpleMenuProvider(opening.menu(), title), buf -> HistoryMenu.Data.STREAM_CODEC.encode(buf, opening.data())));
+        LaidToRest.init(FMLPaths.CONFIGDIR.get(), CORPSE, MENU, HISTORY_MENU, new HistoryOpener());
 
         if (ModList.get().isLoaded("curios")) {
             RecoveryService.registerProvider(new CuriosProvider());

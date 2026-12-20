@@ -8,6 +8,7 @@ version = "${version}"
 displayName = "${mod_name}"
 authors = "${mod_author}"
 logoFile = "assets/laidtorest/icon.png"
+iconFile = "assets/laidtorest/icon.png"
 description = '''${description}'''
 
 [[mixins]]

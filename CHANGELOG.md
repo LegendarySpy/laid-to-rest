@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1
+
+- Added support for Minecraft 26.4.1 on Fabric and NeoForge. NeoForge needs 26.4.1.4-beta or newer.
+- NeoForge no longer shows a mod loading warning about the icon at startup.
+
 ## 1.2.0
 
 - Added support for Minecraft 26.4 on Fabric.
